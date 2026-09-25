@@ -1698,6 +1698,11 @@ GLCanvas3D::GLCanvas3D(wxGLCanvas* canvas, Bed3D &bed)
 
 GLCanvas3D::~GLCanvas3D()
 {
+#ifdef SLIC3R_OPENAXIS
+    if (m_openaxis_scheduler) m_openaxis_scheduler->before_dispatch = {};
+    m_openaxis.reset();
+    m_openaxis_scheduler.reset();
+#endif
     if (_set_current()) {
         m_scene_cache.reset();
         m_frame_profiler.reset();
@@ -1738,6 +1743,30 @@ GLCanvas3D::~GLCanvas3D()
     m_sel_plate_toolbar.del_stats_item();
     m_plate_switcher_items.clear();
 }
+
+#ifdef SLIC3R_OPENAXIS
+void GLCanvas3D::update_openaxis_projection()
+{
+    wxGetApp().plater()->get_camera().apply_projection(_max_bounding_box(true, true, true));
+}
+
+void GLCanvas3D::refresh_openaxis()
+{
+    if (!m_openaxis || !m_canvas) return;
+    const Size size = get_canvas_size();
+    const wxPoint cursor = m_canvas->ScreenToClient(wxGetMousePosition());
+    // wx coordinates are logical on Retina; the camera viewport is physical.
+#if ENABLE_RETINA_GL
+    const double scale = size.get_scale_factor();
+#else
+    const double scale = 1.0;
+#endif
+    const bool focused = m_canvas->IsShownOnScreen() && m_canvas->IsEnabled() &&
+        wxTheApp->IsActive() && wxGetApp().plater()->get_current_canvas3D() == this;
+    m_openaxis->refresh(focused, int(cursor.x * scale), int(cursor.y * scale),
+                       size.get_width(), size.get_height(), scale);
+}
+#endif
 
 void GLCanvas3D::post_event(wxEvent &&event)
 {
@@ -1870,6 +1899,9 @@ const float GLCanvas3D::get_scale() const
 
 void GLCanvas3D::reset_volumes()
 {
+#ifdef SLIC3R_OPENAXIS
+    ++m_openaxis_scene_revision;
+#endif
     if (!m_initialized)
         return;
 
@@ -2643,6 +2675,18 @@ void GLCanvas3D::_render_frame(bool scene_dirty, bool only_init)
     if (_update_inactive_plates_visibility())
         scene_dirty = true;
 
+#ifdef SLIC3R_OPENAXIS
+    if (!m_openaxis) {
+        m_openaxis_scheduler = std::make_shared<OpenAxisScheduler>();
+        m_openaxis = std::make_unique<OpenAxisController>(*this, camera, m_openaxis_scheduler, [this] {
+            set_as_dirty();
+            if (m_canvas) m_canvas->Refresh(false);
+        });
+        m_openaxis_scheduler->before_dispatch = [this] { refresh_openaxis(); };
+    }
+    refresh_openaxis();
+#endif
+
     if (m_picking_enabled && !m_benchmarking) {
         if (m_rectangle_selection.is_dragging())
             // picking pass using rectangle selection
@@ -2773,6 +2817,9 @@ void GLCanvas3D::_render_frame(bool scene_dirty, bool only_init)
     _render_imex_ghost_tooltip();
 
     wxGetApp().plater()->get_mouse3d_controller().render_settings_dialog(*this);
+#ifdef SLIC3R_OPENAXIS
+    m_openaxis->render_diagnostics(m_openaxis_diagnostics);
+#endif
 
     if (m_canvas_type != ECanvasType::CanvasAssembleView) {
         float right_margin = SLIDER_DEFAULT_RIGHT_MARGIN;
@@ -2951,6 +2998,9 @@ void GLCanvas3D::_render_scene(const Camera& camera, const Size& cnv_size)
         m_frame_profiler.mark("objects");
     }
 
+#ifdef SLIC3R_OPENAXIS
+    m_openaxis->render_indicator();
+#endif
     _render_sequential_clearance();
 #if ENABLE_RENDER_SELECTION_CENTER
     _render_selection_center();
@@ -3233,6 +3283,9 @@ void GLCanvas3D::mirror_selection(Axis axis)
 // 5) Out of bed collision status & message overlay (texture)
 void GLCanvas3D::reload_scene(bool refresh_immediately, bool force_full_scene_refresh)
 {
+#ifdef SLIC3R_OPENAXIS
+    ++m_openaxis_scene_revision;
+#endif
     if (m_canvas == nullptr || m_config == nullptr || m_model == nullptr)
         return;
 
