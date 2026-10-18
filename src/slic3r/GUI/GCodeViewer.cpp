@@ -3240,6 +3240,15 @@ void GCodeViewer::render_translucent_toolpaths(int canvas_width, int canvas_heig
     render_markers(canvas_width, canvas_height);
 }
 
+#ifdef SLIC3R_OPENAXIS
+void GCodeViewer::render_openaxis_geometry()
+{
+    const Camera& camera = wxGetApp().plater()->get_camera();
+    m_viewer.render(libvgcode::convert(static_cast<Matrix4f>(camera.get_view_matrix().matrix().cast<float>())),
+        libvgcode::convert(static_cast<Matrix4f>(camera.get_projection_matrix().matrix().cast<float>())));
+}
+#endif
+
 void GCodeViewer::render_toolpaths()
 {
     const Camera& camera = wxGetApp().plater()->get_camera();
