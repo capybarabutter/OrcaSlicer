@@ -3977,6 +3977,10 @@ void GLCanvas3D::load_gcode_preview(const GCodeProcessorResult& gcode_result, co
     if (!wxGetApp().init_opengl())
         return;
 
+    // Preview displays the current plate body, without the model-view toolbar.
+    m_scene_raycaster.remove_raycasters(SceneRaycaster::EType::Bed);
+    plate->register_raycasters_for_picking(*this, true);
+
     //BBS: init is called in GLCanvas3D.render()
     //when load gcode directly, it is too late
     m_gcode_viewer.init(wxGetApp().get_mode(), wxGetApp().preset_bundle);
