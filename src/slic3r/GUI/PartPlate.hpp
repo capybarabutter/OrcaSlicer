@@ -277,7 +277,6 @@ private:
     void render_only_numbers(bool bottom);
     void render_plate_name_texture();
     void invalidate_plate_name_texture();
-    void register_raycasters_for_picking(GLCanvas3D& canvas, bool body_only = false);
     int picking_id_component(int idx) const;
 
     void on_filament_map_mode_change();
@@ -593,6 +592,7 @@ public:
     bool belt_open_y() const;
     void open_belt_y(BoundingBoxf3 &box) const { if (this->belt_open_y()) { box.min.y() = -1e5; box.max.y() = 1e5; } }
 
+    void register_raycasters_for_picking(GLCanvas3D& canvas, bool body_only = false);
     void render(const Transform3d& view_matrix, const Transform3d& projection_matrix, bool bottom, bool only_body = false, bool force_background_color = false, HeightLimitMode mode = HEIGHT_LIMIT_NONE, int hover_id = -1, bool render_cali = false, bool show_grid = true, bool hide_chrome = false);
 
     void set_selected();
