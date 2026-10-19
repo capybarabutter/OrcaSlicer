@@ -39,7 +39,6 @@
 #include "Camera.hpp"
 #ifdef SLIC3R_OPENAXIS
 #include "OpenAxisController.hpp"
-#include "OpenAxisScheduler.hpp"
 #endif
 #include "SceneRaycaster.hpp"
 #include "SceneCache.hpp"
@@ -648,11 +647,7 @@ private:
     bool m_is_dark = false;
     wxGLCanvas* m_canvas;
 #ifdef SLIC3R_OPENAXIS
-    std::shared_ptr<OpenAxisScheduler> m_openaxis_scheduler;
-    std::unique_ptr<OpenAxisController> m_openaxis;
-    bool m_openaxis_diagnostics = false;
     std::uint64_t m_openaxis_scene_revision = 0;
-    void refresh_openaxis();
 #endif
     wxGLContext* m_context;
     SceneRaycaster m_scene_raycaster;
@@ -969,7 +964,7 @@ public:
 
     bool is_initialized() const { return m_initialized; }
 #ifdef SLIC3R_OPENAXIS
-    void toggle_openaxis_diagnostics() { m_openaxis_diagnostics = !m_openaxis_diagnostics; set_as_dirty(); }
+    void toggle_openaxis_diagnostics() { if (auto *controller = OpenAxisController::instance()) controller->toggle_diagnostics(); }
     std::uint64_t openaxis_scene_revision() const { return m_openaxis_scene_revision; }
     void update_openaxis_projection();
     std::optional<Vec3d> openaxis_gcode_hit(const Vec2d& pixel);
