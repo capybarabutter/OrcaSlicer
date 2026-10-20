@@ -92,6 +92,9 @@
 //#include "RemovableDriveManager.hpp"
 #include "InstanceCheck.hpp"
 #include "I18N.hpp"
+#ifdef SLIC3R_OPENAXIS
+#include "BuildCommit.hpp"
+#endif
 #include "GLCanvas3D.hpp"
 #include "Plater.hpp"
 #ifdef SLIC3R_CAD
@@ -2911,6 +2914,14 @@ wxMenu* MainFrame::generate_help_menu()
 {
     wxMenu* helpMenu = new wxMenu();
 
+#ifdef SLIC3R_OPENAXIS
+    helpMenu->Append(wxID_ANY, wxString::FromUTF8("OrcaSlicer " SoftFever_VERSION " — Rotatrix " ROTATRIX_VERSION " (") + build_commit_label + ")")->Enable(false);
+    append_menu_item(helpMenu, wxID_ANY, _L("Download Rotatrix builds…"),
+        _L("Open the Rotatrix releases page in your browser"),
+        [](wxCommandEvent&) { wxLaunchDefaultBrowser("https://github.com/rotatrix/OrcaSlicer/releases"); });
+    helpMenu->AppendSeparator();
+#endif
+
     // shortcut key
     append_shortcut_item(helpMenu, Shortcut::KeyboardShortcuts, false, _L("Keyboard Shortcuts"), _L("Show the list of keyboard shortcuts"),
         [](wxCommandEvent&) { wxGetApp().keyboard_shortcuts(ShortcutContext::Global); });
@@ -2954,14 +2965,7 @@ wxMenu* MainFrame::generate_help_menu()
     //    [](wxCommandEvent&) {
     //        //TODO
     //    });
-#ifdef SLIC3R_OPENAXIS
-    helpMenu->AppendSeparator();
-    helpMenu->Append(wxID_ANY, wxString::FromUTF8("Rotatrix " ROTATRIX_VERSION " · " GIT_COMMIT_HASH))->Enable(false);
-    append_menu_item(helpMenu, wxID_ANY, _L("Download Rotatrix builds…"),
-        _L("Open the Rotatrix releases page in your browser"),
-        [](wxCommandEvent&) { wxLaunchDefaultBrowser("https://github.com/rotatrix/OrcaSlicer/releases"); });
-    helpMenu->AppendSeparator();
-#else
+#ifndef SLIC3R_OPENAXIS
     append_menu_item(helpMenu, wxID_ANY, _L("Check for Updates"), _L("Check for Updates"),
         [](wxCommandEvent&) { wxGetApp().check_new_version_sf(true, 1); });
 #endif
@@ -3006,15 +3010,24 @@ static void add_common_publish_menu_items(wxMenu* publish_menu, MainFrame* mainF
 #endif
 }
 
-void MainFrame::add_common_view_menu_items(wxMenu* view_menu, std::function<bool(void)> can_change_view)
+static void add_openaxis_view_menu_items(wxMenu* menu, MainFrame* main_frame)
 {
 #ifdef SLIC3R_OPENAXIS
-    append_menu_item(view_menu, wxID_ANY, "OpenAxis Diagnostics", "Show OpenAxis navigation diagnostics",
+    menu->AppendSeparator();
+    append_menu_check_item(menu, wxID_ANY, "OpenAxis Diagnostics", "Show OpenAxis navigation diagnostics",
         [](wxCommandEvent&) {
-            if (auto *canvas = wxGetApp().plater()->get_current_canvas3D()) canvas->toggle_openaxis_diagnostics();
-        });
-    view_menu->AppendSeparator();
+            if (auto *controller = OpenAxisController::instance()) controller->toggle_diagnostics();
+        }, main_frame,
+        []() { return OpenAxisController::instance() != nullptr; },
+        []() {
+            auto *controller = OpenAxisController::instance();
+            return controller && controller->diagnostics_visible();
+        }, main_frame);
 #endif
+}
+
+void MainFrame::add_common_view_menu_items(wxMenu* view_menu, std::function<bool(void)> can_change_view)
+{
     append_shortcut_item(view_menu, Shortcut::ViewDefault, true, _L("Default View"), _L("Default View"), [this](wxCommandEvent&) {
         select_view("plate");
         plater()->get_current_canvas3D()->zoom_to_bed();
@@ -3798,8 +3811,10 @@ void MainFrame::init_menubar_as_editor()
     m_menubar->Append(fileMenu, wxString::Format("&%s", _L("File")));
     if (editMenu)
         m_menubar->Append(editMenu, wxString::Format("&%s", _L_CONTEXT("Edit", "Menu")));
-    if (viewMenu)
+    if (viewMenu) {
+        add_openaxis_view_menu_items(viewMenu, this);
         m_menubar->Append(viewMenu, wxString::Format("&%s", _L("View")));
+    }
     /*if (publishMenu)
         m_menubar->Append(publishMenu, wxString::Format("&%s", _L("3D Models")));*/
 
@@ -3971,7 +3986,10 @@ void MainFrame::init_menubar_as_gcodeviewer()
 
     m_menubar = new wxMenuBar();
     m_menubar->Append(fileMenu, _L("&File"));
-    if (viewMenu != nullptr) m_menubar->Append(viewMenu, _L("&View"));
+    if (viewMenu != nullptr) {
+        add_openaxis_view_menu_items(viewMenu, this);
+        m_menubar->Append(viewMenu, _L("&View"));
+    }
     // Add additional menus from C++
     wxGetApp().add_config_menu(m_menubar);
     m_menubar->Append(helpMenu, _L("&Help"));
