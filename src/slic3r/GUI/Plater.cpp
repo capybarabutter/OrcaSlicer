@@ -22271,6 +22271,13 @@ void Plater::reset_canvas_volumes()
     p->reset_canvas_volumes();
 }
 
+#ifdef SLIC3R_OPENAXIS
+void Plater::shutdown_openaxis()
+{
+    p->openaxis.reset();
+}
+#endif
+
 PrinterTechnology Plater::printer_technology() const
 {
     return p->printer_technology;

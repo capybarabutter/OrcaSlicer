@@ -24,6 +24,7 @@
 #include <wx/gdicmn.h>
 #include <wx/glcanvas.h>
 #include <wx/utils.h>
+#include <wx/window.h>
 #include <any>
 #include <sstream>
 #include <cmath>
@@ -97,7 +98,8 @@ OpenAxisController::~OpenAxisController() {
     m_connection.stop();
     m_session.close();
     m_log->close();
-    s_instance = nullptr;
+    if (s_instance == this)
+        s_instance = nullptr;
 }
 void OpenAxisController::redraw() {
     if (!m_canvas)

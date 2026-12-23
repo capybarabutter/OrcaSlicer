@@ -1379,6 +1379,10 @@ void MainFrame::shutdown()
     if (m_plater != nullptr) {
         m_plater->get_ui_job_worker().cancel_all();
 
+#ifdef SLIC3R_OPENAXIS
+        m_plater->shutdown_openaxis();
+#endif
+
         // Unbinding of wxWidgets event handling in canvases needs to be done here because on MAC,
         // when closing the application using Command+Q, a mouse event is triggered after this lambda is completed,
         // causing a crash

@@ -695,8 +695,10 @@ void Camera::set_distance(double distance)
 void Camera::load_camera_view(Camera& cam)
 {
     m_auto_adjust_distance = cam.m_auto_adjust_distance;
-    if (!m_auto_adjust_distance)
-        m_distance = cam.get_distance();
+#ifdef SLIC3R_OPENAXIS
+    // External navigation changes the distance, so it has to travel with the view matrix.
+    m_distance = cam.get_distance();
+#endif
     m_target = cam.get_target();
     m_zoom = cam.get_zoom();
     m_scene_box = cam.get_scene_box();

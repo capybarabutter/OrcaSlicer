@@ -44,6 +44,7 @@ TEST_CASE("External camera views survive projection updates and native presets",
             REQUIRE(std::abs(camera.get_distance() - depth) < 1e-8);
         }
     }
+#ifdef SLIC3R_OPENAXIS
     Camera restored;
     restored.set_type(type);
     restored.load_camera_view(camera);
@@ -51,6 +52,21 @@ TEST_CASE("External camera views survive projection updates and native presets",
     restored.apply_projection(scene);
     REQUIRE(restored.get_view_matrix().matrix().isApprox(saved_view.matrix(), 1e-10));
     REQUIRE(std::abs(restored.get_distance() - camera.get_distance()) < 1e-8);
+
+    // The other direction: a native view replaces an external one, distance included.
+    Camera native;
+    native.set_type(type);
+    native.set_scene_box(scene);
+    native.set_viewport(0, 0, 1200, 800);
+    native.select_view("top");
+    native.apply_projection(scene);
+    REQUIRE(std::abs(native.get_distance() - restored.get_distance()) > 1.0);
+    restored.load_camera_view(native);
+    REQUIRE(std::abs(restored.get_distance() - native.get_distance()) < 1e-8);
+    restored.apply_projection(scene);
+    REQUIRE(restored.get_view_matrix().matrix().isApprox(native.get_view_matrix().matrix(), 1e-10));
+    REQUIRE(restored.get_projection_matrix().matrix().isApprox(native.get_projection_matrix().matrix(), 1e-10));
+#endif
     camera.zoom_to_box(scene);
     camera.apply_projection(scene);
     REQUIRE(camera.get_near_z() >= Camera::FrustrumMinNearZ);

@@ -8,9 +8,9 @@ the application does not fetch or link the SDK. The integration supplies the SDK
 with OrcaSlicer's bundled JSON target so both use the same JSON types and ABI.
 
 The SDK connects to Rotatrix on localhost and schedules navigation on the wx UI
-thread. Each viewport owns its connection and cancels gestures when focus,
-model, plate, dimensions, or scene revision change. Pose writes use the native
-camera while preserving the user's projection preference. The native orbit target
+thread. One controller, owned by the Plater, holds the connection and follows the
+current viewport. It cancels gestures when focus, model, plate, dimensions, or
+scene revision change. Pose writes use the native camera while preserving the user's projection preference. The native orbit target
 stays on the viewing axis at the pivot's depth, including off-center pivots.
 Close-range navigation clips near-eye geometry instead of moving the camera away;
 native fit-to-bed/object restores normal scene fitting. Writes return the realized

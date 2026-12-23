@@ -974,6 +974,8 @@ public:
     void toggle_openaxis_diagnostics() { if (auto *controller = OpenAxisController::instance()) controller->toggle_diagnostics(); }
     std::uint64_t openaxis_scene_revision() const { return m_openaxis_scene_revision; }
     void update_openaxis_projection();
+    ClippingPlane openaxis_clipping_plane() const { return get_raycaster_clipping_plane(); }
+    bool openaxis_bed_visible() const { return is_bed_visible(); }
     std::optional<Vec3d> openaxis_gcode_hit(const Vec2d& pixel);
 #endif
 

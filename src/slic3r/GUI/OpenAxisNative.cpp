@@ -127,9 +127,11 @@ Value OpenAxisController::fact(const std::string &name) {
         const Vec2d pixel(center ? m_width * .5 : m_x, center ? m_height * .5 : m_y);
         Value result = {{"markerPosition", {pixel.x() / m_scale, pixel.y() / m_scale}}};
         double closest = std::numeric_limits<double>::max();
+        // As in GLCanvas3D::get_camera_pan_anchor(): cut-away parts and a hidden bed are no targets.
+        const ClippingPlane clipping_plane = m_canvas->openaxis_clipping_plane();
         auto test = [&](const SceneRaycasterItem &item, const Transform3d &transform, const GLVolume *volume) {
             Vec3f point, normal;
-            if (!item.is_active() || !item.get_raycaster()->closest_hit(pixel, transform, c, point, normal, nullptr)) return;
+            if (!item.is_active() || !item.get_raycaster()->closest_hit(pixel, transform, c, point, normal, volume ? &clipping_plane : nullptr)) return;
             const Vec3d world = transform * point.cast<double>();
             const Vec3d world_normal = (transform.linear().inverse().transpose() * normal.cast<double>()).normalized();
             if (!item.use_back_faces() && world_normal.dot(c.get_dir_forward()) >= 0) return;
@@ -146,7 +148,7 @@ Value OpenAxisController::fact(const std::string &name) {
         }
         // Plate meshes already contain their world placement. Exclude the
         // plate toolbar icons, which share the Bed raycaster category.
-        if (!only && c.is_looking_downward())
+        if (!only && c.is_looking_downward() && m_canvas->openaxis_bed_visible())
             for (const auto &item : *m_canvas->get_raycasters_for_picking(SceneRaycaster::EType::Bed)) {
                 const int id = SceneRaycaster::decode_id(SceneRaycaster::EType::Bed, item->get_id());
                 if (id >= 0 && id % PartPlate::GRABBER_COUNT == 0)
