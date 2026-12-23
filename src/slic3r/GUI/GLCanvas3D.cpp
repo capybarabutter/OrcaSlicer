@@ -4796,6 +4796,11 @@ void GLCanvas3D::on_mouse_wheel(wxMouseEvent& evt)
         _update_camera_zoom(delta);
     }
     else {
+#ifdef SLIC3R_OPENAXIS
+        // Measure in the view the zoom starts from.
+        wxGetApp().plater()->get_camera().leave_external_view();
+        update_openaxis_projection();
+#endif
         auto cnv_size = get_canvas_size();
         float z{0.f};
         auto screen_center_3d_pos = _mouse_to_3d({ cnv_size.get_width() * 0.5, cnv_size.get_height() * 0.5 }, &z);

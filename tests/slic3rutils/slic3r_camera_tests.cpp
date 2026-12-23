@@ -5,6 +5,7 @@
 #include "libslic3r/BoundingBox.hpp"
 #include "libslic3r/Point.hpp"
 #include "slic3r/GUI/Camera.hpp"
+#include "slic3r/GUI/OpenAxisCameraMath.hpp"
 
 using namespace Slic3r;
 using Slic3r::GUI::Camera;
@@ -92,7 +93,7 @@ TEST_CASE("Native camera commands leave an external view", "[Camera]")
             // The projection follows at once, not only with the next frame. The "plate" view rounds
             // sqrt(0.5) to 0.707, so its distance is 0.015% short until then.
             if (camera.get_type() == type)
-                REQUIRE(std::abs(scale_at_target(camera) / scale - 1) < 1e-3);
+                REQUIRE(std::abs(scale_at_target(camera) / scale - 1) < (turn == turns[3] ? 1e-3 : 1e-6));
             camera.apply_projection(scene);
             // The eye is outside the scene again, and the target has kept its place and size.
             REQUIRE(camera.get_near_z() >= Camera::FrustrumMinNearZ);
@@ -116,6 +117,24 @@ TEST_CASE("Native camera commands leave an external view", "[Camera]")
         camera.apply_projection(scene);
         REQUIRE(camera.get_view_matrix().matrix().isApprox(fresh.get_view_matrix().matrix(), 1e-8));
         REQUIRE(camera.get_projection_matrix().matrix().isApprox(fresh.get_projection_matrix().matrix(), 1e-8));
+    }
+}
+
+TEST_CASE("A depth buffer value converts back to the distance from the eye", "[Camera]")
+{
+    const auto type = GENERATE(Camera::EType::Perspective, Camera::EType::Ortho);
+    Camera camera;
+    set_up(camera, type);
+    for (double depth : {200.0, 30.0, 2.0}) {
+        look_externally(camera, depth);
+        camera.apply_projection(test_scene());
+        const Matrix4d projection = camera.get_projection_matrix().matrix();
+        for (double part : {0.1, 0.5, 0.9}) {
+            const double expected = camera.get_near_z() + part * (camera.get_far_z() - camera.get_near_z());
+            const Vec4d clip = projection * Vec4d(0, 0, -expected, 1);
+            const double window = (clip.z() / clip.w() + 1) / 2;
+            REQUIRE(std::abs(Slic3r::GUI::OpenAxisCameraMath::eye_depth(projection, window) / expected - 1) < 1e-6);
+        }
     }
 }
 

@@ -1,6 +1,6 @@
 // Copied from oss-forks/shared/prusaslicer-family/OpenAxisController.cpp
 // Keep copies aligned; see that directory's README.md.
-// This port changes its copy: when the instance is set and cleared.
+// This port changes its copy: when the instance is set and cleared, and no picks while a reload is due.
 #include "OpenAxisController.hpp"
 #include "OpenAxisScheduler.hpp"
 #include "3DScene.hpp"
@@ -142,7 +142,8 @@ void OpenAxisController::canvas_destroyed(const GLCanvas3D &canvas) {
     context_changed();
 }
 bool OpenAxisController::viewport_available() const {
-    return m_canvas && m_canvas->is_initialized() && m_canvas->get_model() && m_width > 0 && m_height > 0;
+    // A postponed reload leaves raycasters of plates that may be gone.
+    return m_canvas && m_canvas->is_initialized() && !m_canvas->is_reload_delayed() && m_canvas->get_model() && m_width > 0 && m_height > 0;
 }
 void OpenAxisController::poll() {
     Plater *plater = wxGetApp().plater();

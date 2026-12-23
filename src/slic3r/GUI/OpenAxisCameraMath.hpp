@@ -1,5 +1,6 @@
 // Copied from oss-forks/shared/prusaslicer-family/OpenAxisCameraMath.hpp
 // Keep copies aligned; see that directory's README.md.
+// This port adds eye_depth() to its copy.
 #pragma once
 #include <algorithm>
 #include <cmath>
@@ -22,5 +23,11 @@ inline ViewScale view_scale(double old_distance, double old_zoom, double height,
     else if (!perspective && ortho_extent > 0)
         zoom = height / ortho_extent;
     return {distance, zoom};
+}
+// Distance in front of the eye of a value read from the depth buffer.
+// projection(row, column) is the matrix the depth was drawn with.
+template<class Matrix> double eye_depth(const Matrix &projection, double window_depth) {
+    const double ndc = 2 * window_depth - 1;
+    return (projection(2, 3) - ndc * projection(3, 3)) / (projection(2, 2) - ndc * projection(3, 2));
 }
 } // namespace Slic3r::GUI::OpenAxisCameraMath

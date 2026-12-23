@@ -7,6 +7,7 @@
 #include "PartPlate.hpp"
 #include "3DScene.hpp"
 #include "Camera.hpp"
+#include "CameraUtils.hpp"
 #include "MeshUtils.hpp"
 #include "SceneRaycaster.hpp"
 #include "Selection.hpp"
@@ -129,12 +130,25 @@ Value OpenAxisController::fact(const std::string &name) {
         double closest = std::numeric_limits<double>::max();
         // As in GLCanvas3D::get_camera_pan_anchor(): cut-away parts and a hidden bed are no targets.
         const ClippingPlane clipping_plane = m_canvas->openaxis_clipping_plane();
+        const bool perspective = c.get_type() == Camera::EType::Perspective;
+        Vec3d ray_origin, ray_direction;
+        CameraUtils::ray_from_screen_pos(c, pixel, ray_origin, ray_direction);
         auto test = [&](const SceneRaycasterItem &item, const Transform3d &transform, const GLVolume *volume) {
             Vec3f point, normal;
             if (!item.is_active() || !item.get_raycaster()->closest_hit(pixel, transform, c, point, normal, volume ? &clipping_plane : nullptr)) return;
-            const Vec3d world = transform * point.cast<double>();
+            Vec3d world = transform * point.cast<double>();
             const Vec3d world_normal = (transform.linear().inverse().transpose() * normal.cast<double>()).normalized();
-            if (!item.use_back_faces() && world_normal.dot(c.get_dir_forward()) >= 0) return;
+            // Perspective rays away from the viewport center are not parallel to the forward direction.
+            const Vec3d view_direction = perspective ? Vec3d(world - c.get_position()) : c.get_dir_forward();
+            if (!item.use_back_faces() && world_normal.dot(view_direction) >= 0) {
+                // The first surface left by a section view faces away: the ray enters the solid
+                // through the cut face, which has no mesh of its own.
+                if (!volume || volume->is_modifier || volume->is_wipe_tower || !clipping_plane.is_active()) return;
+                const double start = clipping_plane.distance(ray_origin);
+                const double slope = clipping_plane.distance(ray_origin + ray_direction) - start;
+                if (start >= 0 || slope <= 0) return;
+                world = ray_origin - start / slope * ray_direction;
+            }
             const double distance = (world - c.get_position()).squaredNorm();
             if (distance >= closest) return;
             closest = distance;
@@ -148,7 +162,8 @@ Value OpenAxisController::fact(const std::string &name) {
         }
         // Plate meshes already contain their world placement. Exclude the
         // plate toolbar icons, which share the Bed raycaster category.
-        if (!only && c.is_looking_downward() && m_canvas->openaxis_bed_visible())
+        // The front-face test rejects the plate from below, also at a horizontal view.
+        if (!only && m_canvas->openaxis_bed_visible())
             for (const auto &item : *m_canvas->get_raycasters_for_picking(SceneRaycaster::EType::Bed)) {
                 const int id = SceneRaycaster::decode_id(SceneRaycaster::EType::Bed, item->get_id());
                 if (id >= 0 && id % PartPlate::GRABBER_COUNT == 0)
@@ -173,11 +188,22 @@ void OpenAxisController::render_indicator(GLCanvas3D &canvas) {
     if (!OpenAxisOverlay::visible({clip.x(), clip.y(), clip.z(), clip.w()})) return;
     // Orca's ImGui display size is already in framebuffer pixels.
     const ImVec2 pixel(float((clip.x() / clip.w() + 1) * .5 * m_width), float((1 - clip.y() / clip.w()) * .5 * m_height));
-    float depth = 1.f;
-    glReadPixels(std::clamp(int(pixel.x), 0, m_width - 1),
-                 std::clamp(m_height - 1 - int(pixel.y), 0, m_height - 1),
-                 1, 1, GL_DEPTH_COMPONENT, GL_FLOAT, &depth);
-    const int alpha = (clip.z() / clip.w() + 1) * .5 > depth + 1e-5 ? 64 : 255;
+    // The pivot lies on a surface, so one pixel's depth falls on either side of it as a pan moves
+    // it across the pixels. Compare with the farthest of the pixels around it, in world units, and
+    // allow for the size of a pixel and the resolution of the depth buffer.
+    std::array<float, 9> depths;
+    depths.fill(1.f);
+    if (m_width >= 3 && m_height >= 3)
+        glsafe(::glReadPixels(std::clamp(int(pixel.x) - 1, 0, m_width - 3),
+                              std::clamp(m_height - 2 - int(pixel.y), 0, m_height - 3),
+                              3, 3, GL_DEPTH_COMPONENT, GL_FLOAT, depths.data()));
+    const double window_depth = *std::max_element(depths.begin(), depths.end());
+    const auto &projection = active_camera().get_projection_matrix().matrix();
+    const double surface = OpenAxisCameraMath::eye_depth(projection, window_depth);
+    const double resolution = std::abs(surface - OpenAxisCameraMath::eye_depth(projection, window_depth - 4. / (1 << 24)));
+    const double pixel_size = 2 * std::abs(clip.w()) / (projection(1, 1) * m_height);
+    const double pivot_depth = -(active_camera().get_view_matrix() * vector(*m_pivot)).z();
+    const int alpha = pivot_depth > surface + resolution + 2 * pixel_size ? 64 : 255;
     auto *draw = ImGui::GetBackgroundDrawList();
     draw->AddCircle(pixel, float(4.75 * m_scale), IM_COL32(0, 0, 0, alpha), 32, float(1.5 * m_scale));
     draw->AddCircleFilled(pixel, float(4 * m_scale), IM_COL32(0, 255, 0, alpha));
