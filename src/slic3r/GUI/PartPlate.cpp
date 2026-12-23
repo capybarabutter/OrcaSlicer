@@ -8162,6 +8162,7 @@ void PartPlateList::select_plate_view()
 	if (m_current_plate < 0 || m_current_plate >= m_plate_list.size()) return;
 
 	Vec3d target = m_plate_list[m_current_plate]->get_bounding_box(false).center();
+	m_plater->get_camera().leave_external_view();
 	Vec3d position(target.x(), target.y(), m_plater->get_camera().get_distance());
 	m_plater->get_camera().look_at(position, target, Vec3d::UnitY());
 	m_plater->get_camera().select_view("topfront");

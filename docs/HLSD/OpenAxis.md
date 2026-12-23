@@ -13,8 +13,9 @@ current viewport. It cancels gestures when focus, model, plate, dimensions, or
 scene revision change. Pose writes use the native camera while preserving the user's projection preference. The native orbit target
 stays on the viewing axis at the pivot's depth, including off-center pivots.
 Close-range navigation clips near-eye geometry instead of moving the camera away;
-native fit-to-bed/object restores normal scene fitting. Writes return the realized
-pose, and native camera changes are reconciled with the session.
+native zooms, rotations and view presets first return to the native distance, which
+keeps the target and its size on screen but changes the perspective. A native pan
+keeps the external view. Writes return the realized pose, and native camera changes are reconciled with the session.
 
 Picks use the existing mesh raycasters without changing native hover state.
 Plate body meshes participate in ordinary picks; plate toolbar icons and gizmos

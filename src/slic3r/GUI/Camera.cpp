@@ -107,6 +107,7 @@ void Camera::set_target(const Vec3d& target)
 
 void Camera::set_zoom(double zoom)
 {
+    leave_external_view();
     // Don't allow to zoom too far outside the scene.
     const double zoom_min = min_zoom();
     if (zoom_min > 0.0)
@@ -118,6 +119,7 @@ void Camera::set_zoom(double zoom)
 
 void Camera::select_view(const std::string& direction)
 {
+    leave_external_view();
     if (direction == "iso") {
         set_default_orientation();
         auto_type(EType::Perspective);
@@ -441,6 +443,7 @@ void Camera::debug_render() const
 
 void Camera::rotate_on_sphere_with_target(double delta_azimut_rad, double delta_zenit_rad, bool apply_limits, Vec3d target)
 {
+    leave_external_view();
     m_zenit += Geometry::rad2deg(delta_zenit_rad);
     if (apply_limits) {
         if (m_zenit > 90.0f) {
@@ -463,6 +466,7 @@ void Camera::rotate_on_sphere_with_target(double delta_azimut_rad, double delta_
 
 void Camera::rotate_on_sphere(double delta_azimut_rad, double delta_zenit_rad, bool apply_limits)
 {
+    leave_external_view();
     m_zenit += Geometry::rad2deg(delta_zenit_rad);
     if (apply_limits) {
         if (m_zenit > 90.0f) {
@@ -485,6 +489,7 @@ void Camera::rotate_on_sphere(double delta_azimut_rad, double delta_zenit_rad, b
 //BBS rotate with target
 void Camera::rotate_local_with_target(const Vec3d& rotation_rad, Vec3d target)
 {
+    leave_external_view();
     double angle = rotation_rad.norm();
     if (std::abs(angle) > EPSILON) {
 	    Vec3d translation = m_view_matrix.translation() + m_view_rotation * target;
@@ -499,6 +504,7 @@ void Camera::rotate_local_with_target(const Vec3d& rotation_rad, Vec3d target)
 // Virtual trackball, rotate around an axis, where the eucledian norm of the axis gives the rotation angle in radians.
 void Camera::rotate_local_around_target(const Vec3d& rotation_rad)
 {
+    leave_external_view();
     const double angle = rotation_rad.norm();
     if (std::abs(angle) > EPSILON) {
         const Vec3d translation = m_view_matrix.translation() + m_view_rotation * m_target;
@@ -512,6 +518,7 @@ void Camera::rotate_local_around_target(const Vec3d& rotation_rad)
 
 void Camera::set_rotation(const Transform3d& rotation)
 {
+    leave_external_view();
     const Vec3d translation = m_view_matrix.translation() + m_view_rotation * m_target;
     m_view_rotation = Eigen::Quaterniond(rotation.matrix().template block<3, 3>(0, 0));
     m_view_rotation.normalize();

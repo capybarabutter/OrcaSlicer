@@ -1,5 +1,6 @@
 // Copied from oss-forks/shared/prusaslicer-family/OpenAxisController.hpp
 // Keep copies aligned; see that directory's README.md.
+// This port adds pivot_visible() to its copy.
 #pragma once
 #include <memory>
 #include <optional>

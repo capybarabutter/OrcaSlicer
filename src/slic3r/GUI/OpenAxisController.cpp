@@ -1,6 +1,6 @@
 // Copied from oss-forks/shared/prusaslicer-family/OpenAxisController.cpp
 // Keep copies aligned; see that directory's README.md.
-// This port changes its copy: the destructor clears only its own instance.
+// This port changes its copy: when the instance is set and cleared.
 #include "OpenAxisController.hpp"
 #include "OpenAxisScheduler.hpp"
 #include "3DScene.hpp"
@@ -80,7 +80,6 @@ OpenAxisController::OpenAxisController(Camera &camera, const char *app_name,
     if (s_instance)
         throw std::logic_error("Only one OpenAxis controller may own the application connection");
     initialize_native();
-    s_instance = this;
     m_collector.on_changed = [this] {
         if (m_diagnostics_visible)
             redraw();
@@ -92,6 +91,8 @@ OpenAxisController::OpenAxisController(Camera &camera, const char *app_name,
     };
     m_scheduler->before_dispatch = [this] { poll(); };
     m_connection.start();
+    // Last, so a constructor that throws leaves no dangling instance.
+    s_instance = this;
 }
 OpenAxisController::~OpenAxisController() {
     m_scheduler->before_dispatch = {};
