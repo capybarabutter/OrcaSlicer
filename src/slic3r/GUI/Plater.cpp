@@ -3,6 +3,9 @@
 #include "IPrinterAgent.hpp"
 #include "CalibUtils.hpp"
 #include "Flashforge.hpp"
+#ifdef SLIC3R_OPENAXIS
+#include "OpenAxisController.hpp"
+#endif
 #include "libslic3r/Config.hpp"
 #include "libslic3r_version.h"
 
@@ -7240,6 +7243,9 @@ struct Plater::priv
     } sidebar_layout;
     Bed3D bed;
     Camera camera;
+#ifdef SLIC3R_OPENAXIS
+    std::unique_ptr<OpenAxisController> openaxis;
+#endif
     //BBS: partplate related structure
     PartPlateList partplate_list;
     //BBS: add a flag to ignore cancel event
@@ -8417,6 +8423,9 @@ Plater::priv::priv(Plater *q, MainFrame *main_frame)
 
 Plater::priv::~priv()
 {
+#ifdef SLIC3R_OPENAXIS
+    openaxis.reset();
+#endif
     if (config != nullptr)
         delete config;
     // Saves the database of visited (already shown) hints into hints.ini.
@@ -14469,11 +14478,11 @@ void Plater::priv::set_project_name(const wxString& project_name)
     m_project_name = project_name;
     //update topbar title
 #ifdef __APPLE__
-    wxGetApp().mainframe->SetTitle(m_project_name);
+    wxGetApp().mainframe->SetTitle(m_project_name + " - " + SLIC3R_APP_DISPLAY_NAME);
     if (!m_project_name.IsEmpty())
         wxGetApp().mainframe->update_title_colour_after_set_title();
 #else
-    wxGetApp().mainframe->SetTitle(m_project_name + " - OrcaSlicer");
+    wxGetApp().mainframe->SetTitle(m_project_name + " - " + SLIC3R_APP_DISPLAY_NAME);
     wxGetApp().mainframe->topbar()->SetTitle(m_project_name);
 #endif
 }
@@ -14490,10 +14499,10 @@ void Plater::priv::update_title_dirty_status()
         title = m_project_name;
 
 #ifdef __APPLE__
-    wxGetApp().mainframe->SetTitle(title);
+    wxGetApp().mainframe->SetTitle(title + " - " + SLIC3R_APP_DISPLAY_NAME);
     wxGetApp().mainframe->update_title_colour_after_set_title();
 #else
-    wxGetApp().mainframe->SetTitle(title + " - OrcaSlicer");
+    wxGetApp().mainframe->SetTitle(title + " - " + SLIC3R_APP_DISPLAY_NAME);
     wxGetApp().mainframe->topbar()->SetTitle(title);
 #endif    
 }
@@ -15682,6 +15691,15 @@ Plater::Plater(wxWindow *parent, MainFrame *main_frame)
     : wxPanel(parent, wxID_ANY, wxDefaultPosition, wxGetApp().get_min_size())
     , p(new priv(this, main_frame))
 {
+#ifdef SLIC3R_OPENAXIS
+    // Navigation is optional: without it the application must still start.
+    try {
+        p->openaxis = std::make_unique<OpenAxisController>(p->camera, "OrcaSlicer", SoftFever_VERSION, "orcaslicer",
+            std::vector<std::string>{"app.orcaslicer", "workspace.modeling"});
+    } catch (const std::exception& e) {
+        BOOST_LOG_TRIVIAL(error) << "OpenAxis navigation is not available: " << e.what();
+    }
+#endif
     // Initialization performed in the private c-tor
     enable_wireframe(true);
     m_only_gcode = false;
@@ -22257,6 +22275,13 @@ void Plater::reset_canvas_volumes()
 {
     p->reset_canvas_volumes();
 }
+
+#ifdef SLIC3R_OPENAXIS
+void Plater::shutdown_openaxis()
+{
+    p->openaxis.reset();
+}
+#endif
 
 PrinterTechnology Plater::printer_technology() const
 {

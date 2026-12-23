@@ -66,6 +66,9 @@
 #include <string_view>
 #include "slic3r/GUI/Selection.hpp"
 #include "GLCanvas3D.hpp"
+#ifdef SLIC3R_OPENAXIS
+#include "OpenAxisController.hpp"
+#endif
 #include "SequentialPrintClearance.hpp"
 #ifdef SLIC3R_CAD
 #include "slic3r/GUI/CAD/DesignSketchTool.hpp"   // Design tab: interactive 2D sketch tool
@@ -1698,6 +1701,9 @@ GLCanvas3D::GLCanvas3D(wxGLCanvas* canvas, Bed3D &bed)
 
 GLCanvas3D::~GLCanvas3D()
 {
+#ifdef SLIC3R_OPENAXIS
+    if (auto *controller = OpenAxisController::instance()) controller->canvas_destroyed(*this);
+#endif
     if (_set_current()) {
         m_scene_cache.reset();
         m_frame_profiler.reset();
@@ -1738,6 +1744,112 @@ GLCanvas3D::~GLCanvas3D()
     m_sel_plate_toolbar.del_stats_item();
     m_plate_switcher_items.clear();
 }
+
+#ifdef SLIC3R_OPENAXIS
+void GLCanvas3D::update_openaxis_projection()
+{
+    wxGetApp().plater()->get_camera().apply_projection(_max_bounding_box(true, true, true));
+}
+
+void GLCanvas3D::drop_openaxis_plate()
+{
+    m_scene_raycaster.remove_raycasters(SceneRaycaster::EType::Bed);
+    m_hover_plate_idxs.clear();
+    m_openaxis_plate_raycaster.reset();
+    m_openaxis_plate_index = -1;
+}
+
+void GLCanvas3D::register_openaxis_plate(PartPlate& plate)
+{
+    drop_openaxis_plate();
+    plate.register_raycasters_for_picking(*this, true);
+    const auto& registered = *m_scene_raycaster.get_raycasters(SceneRaycaster::EType::Bed);
+    if (registered.empty())
+        return;
+    const int id = SceneRaycaster::decode_id(SceneRaycaster::EType::Bed, registered.front()->get_id());
+    m_openaxis_plate_raycaster = std::make_unique<MeshRaycaster>(
+        TriangleMesh(*registered.front()->get_raycaster()->get_aabb_mesh().get_triangle_mesh()));
+    m_openaxis_plate_index = plate.get_index();
+    m_scene_raycaster.remove_raycasters(SceneRaycaster::EType::Bed);
+    m_scene_raycaster.add_raycaster(SceneRaycaster::EType::Bed, id, *m_openaxis_plate_raycaster, Transform3d::Identity());
+}
+
+std::optional<Vec3d> GLCanvas3D::openaxis_gcode_hit(const Vec2d& pixel)
+{
+    // Toolpaths have no raycasters. Use an isolated depth attachment, never the
+    // displayed scene buffer or the full G-code renderer (which also runs ImGui).
+    if (m_canvas_type != ECanvasType::CanvasPreview || current_printer_technology() == ptSLA || !m_gcode_viewer.has_data() || !_set_current())
+        return std::nullopt;
+    const Camera& camera = wxGetApp().plater()->get_camera();
+    const Eigen::Vector4i viewport(camera.get_viewport().data());
+    const int x = int(pixel.x()), y = viewport[3] - 1 - int(pixel.y());
+    if (x < 0 || x >= viewport[2] || y < 0 || y >= viewport[3])
+        return std::nullopt;
+    if (!GLAD_GL_VERSION_3_0 && !GLAD_GL_ARB_framebuffer_object)
+        return std::nullopt;
+    struct DepthPass {
+        GLint draw_fbo, read_fbo, renderbuffer, viewport[4], depth_func, pack_buffer;
+        GLboolean depth_write, depth_test, scissor;
+        GLdouble clear_depth;
+        GLuint fbo = 0, depth = 0;
+        DepthPass() {
+            glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &draw_fbo);
+            glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &read_fbo);
+            glGetIntegerv(GL_RENDERBUFFER_BINDING, &renderbuffer);
+            glGetIntegerv(GL_VIEWPORT, viewport);
+            glGetIntegerv(GL_DEPTH_FUNC, &depth_func);
+            glGetIntegerv(GL_PIXEL_PACK_BUFFER_BINDING, &pack_buffer);
+            glGetBooleanv(GL_DEPTH_WRITEMASK, &depth_write);
+            depth_test = glIsEnabled(GL_DEPTH_TEST);
+            scissor = glIsEnabled(GL_SCISSOR_TEST);
+            glGetDoublev(GL_DEPTH_CLEAR_VALUE, &clear_depth);
+            glGenFramebuffers(1, &fbo);
+            glGenRenderbuffers(1, &depth);
+        }
+        ~DepthPass() {
+            glBindFramebuffer(GL_DRAW_FRAMEBUFFER, draw_fbo);
+            glBindFramebuffer(GL_READ_FRAMEBUFFER, read_fbo);
+            glBindRenderbuffer(GL_RENDERBUFFER, renderbuffer);
+            glBindBuffer(GL_PIXEL_PACK_BUFFER, pack_buffer);
+            glViewport(viewport[0], viewport[1], viewport[2], viewport[3]);
+            glDepthFunc(depth_func);
+            glDepthMask(depth_write);
+            glClearDepth(clear_depth);
+            if (!depth_test) glDisable(GL_DEPTH_TEST);
+            if (scissor) glEnable(GL_SCISSOR_TEST);
+            glDeleteRenderbuffers(1, &depth);
+            glDeleteFramebuffers(1, &fbo);
+        }
+    } pass;
+    glBindFramebuffer(GL_FRAMEBUFFER, pass.fbo);
+    glBindRenderbuffer(GL_RENDERBUFFER, pass.depth);
+    glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, viewport[2], viewport[3]);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, pass.depth);
+    glDrawBuffer(GL_NONE);
+    glReadBuffer(GL_NONE);
+    if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
+        return std::nullopt;
+    glViewport(0, 0, viewport[2], viewport[3]);
+    glDisable(GL_SCISSOR_TEST);
+    glEnable(GL_DEPTH_TEST);
+    glDepthFunc(GL_LESS);
+    glDepthMask(GL_TRUE);
+    glClearDepth(1.0);
+    glClear(GL_DEPTH_BUFFER_BIT);
+    m_gcode_viewer.render_openaxis_geometry();
+    float depth = 1.0f;
+    glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
+    glsafe(::glReadPixels(x, y, 1, 1, GL_DEPTH_COMPONENT, GL_FLOAT, &depth));
+    if (!(depth < 1.0f))
+        return std::nullopt;
+    Vec3d out;
+    igl::unproject(Vec3d(viewport[0] + x + 0.5, viewport[1] + y + 0.5, double(depth)), camera.get_view_matrix().matrix(),
+        camera.get_projection_matrix().matrix(), viewport, out);
+    return out;
+}
+
+
+#endif
 
 void GLCanvas3D::post_event(wxEvent &&event)
 {
@@ -1870,6 +1982,9 @@ const float GLCanvas3D::get_scale() const
 
 void GLCanvas3D::reset_volumes()
 {
+#ifdef SLIC3R_OPENAXIS
+    ++m_openaxis_scene_revision;
+#endif
     if (!m_initialized)
         return;
 
@@ -2244,6 +2359,10 @@ void GLCanvas3D::set_model(Model* model)
 
 void GLCanvas3D::bed_shape_changed()
 {
+#ifdef SLIC3R_OPENAXIS
+    if (m_openaxis_plate_raycaster != nullptr)
+        drop_openaxis_plate();
+#endif
     refresh_camera_scene_box();
     wxGetApp().plater()->get_camera().requires_zoom_to_bed = true;
     m_dirty = true;
@@ -2643,6 +2762,18 @@ void GLCanvas3D::_render_frame(bool scene_dirty, bool only_init)
     if (_update_inactive_plates_visibility())
         scene_dirty = true;
 
+#ifdef SLIC3R_OPENAXIS
+    if (auto *controller = OpenAxisController::instance()) {
+        controller->poll();
+        // The indicator is drawn with the scene and reads its depth, which a reused scene lacks.
+        if (controller->pivot_visible(*this))
+            scene_dirty = true;
+    }
+    if (m_openaxis_plate_raycaster != nullptr &&
+        m_openaxis_plate_index != wxGetApp().plater()->get_partplate_list().get_curr_plate_index())
+        drop_openaxis_plate();
+#endif
+
     if (m_picking_enabled && !m_benchmarking) {
         if (m_rectangle_selection.is_dragging())
             // picking pass using rectangle selection
@@ -2773,6 +2904,9 @@ void GLCanvas3D::_render_frame(bool scene_dirty, bool only_init)
     _render_imex_ghost_tooltip();
 
     wxGetApp().plater()->get_mouse3d_controller().render_settings_dialog(*this);
+#ifdef SLIC3R_OPENAXIS
+    if (auto *controller = OpenAxisController::instance()) controller->render_diagnostics(*this);
+#endif
 
     if (m_canvas_type != ECanvasType::CanvasAssembleView) {
         float right_margin = SLIDER_DEFAULT_RIGHT_MARGIN;
@@ -2951,6 +3085,9 @@ void GLCanvas3D::_render_scene(const Camera& camera, const Size& cnv_size)
         m_frame_profiler.mark("objects");
     }
 
+#ifdef SLIC3R_OPENAXIS
+    if (auto *controller = OpenAxisController::instance()) controller->render_indicator(*this);
+#endif
     _render_sequential_clearance();
 #if ENABLE_RENDER_SELECTION_CENTER
     _render_selection_center();
@@ -3233,6 +3370,9 @@ void GLCanvas3D::mirror_selection(Axis axis)
 // 5) Out of bed collision status & message overlay (texture)
 void GLCanvas3D::reload_scene(bool refresh_immediately, bool force_full_scene_refresh)
 {
+#ifdef SLIC3R_OPENAXIS
+    ++m_openaxis_scene_revision;
+#endif
     if (m_canvas == nullptr || m_config == nullptr || m_model == nullptr)
         return;
 
@@ -3923,6 +4063,11 @@ void GLCanvas3D::load_gcode_preview(const GCodeProcessorResult& gcode_result, co
     // current, the OpenGL functions were never loaded and there is nothing to draw it with.
     if (!wxGetApp().init_opengl())
         return;
+
+#ifdef SLIC3R_OPENAXIS
+    // Preview displays the current plate body, without the model-view toolbar.
+    register_openaxis_plate(*plate);
+#endif
 
     //BBS: init is called in GLCanvas3D.render()
     //when load gcode directly, it is too late
@@ -4651,6 +4796,11 @@ void GLCanvas3D::on_mouse_wheel(wxMouseEvent& evt)
         _update_camera_zoom(delta);
     }
     else {
+#ifdef SLIC3R_OPENAXIS
+        // Measure in the view the zoom starts from.
+        wxGetApp().plater()->get_camera().leave_external_view();
+        update_openaxis_projection();
+#endif
         auto cnv_size = get_canvas_size();
         float z{0.f};
         auto screen_center_3d_pos = _mouse_to_3d({ cnv_size.get_width() * 0.5, cnv_size.get_height() * 0.5 }, &z);

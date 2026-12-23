@@ -70,6 +70,7 @@ add_executable(${_TEST_NAME}_tests
     test_sequential_clearance.cpp
     test_object_list.cpp
     ../fff_print/test_helpers.cpp
+    slic3r_camera_tests.cpp
     )
 
 if (SLIC3R_CAD)

@@ -74,6 +74,11 @@ public:
     //
     bool has_translucent_toolpaths() const;
     //
+    // Render the opaque and the translucent toolpaths in one opaque pass, for a caller that
+    // only reads the depth back.
+    //
+    void render_depth(const Mat4x4& view_matrix, const Mat4x4& projection_matrix);
+    //
     // ORCA: realistic view. Render the toolpaths as seen from the light, to fill the caller's
     // shadow map. Depth only - the caller masks colour writes and owns the framebuffer.
     //

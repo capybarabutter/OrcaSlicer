@@ -92,6 +92,10 @@
 //#include "RemovableDriveManager.hpp"
 #include "InstanceCheck.hpp"
 #include "I18N.hpp"
+#ifdef SLIC3R_OPENAXIS
+#include "BuildCommit.hpp"
+#include "OpenAxisController.hpp"
+#endif
 #include "GLCanvas3D.hpp"
 #include "Plater.hpp"
 #ifdef SLIC3R_CAD
@@ -406,7 +410,7 @@ wxDEFINE_EVENT(EVT_SYNC_CLOUD_PRESET,     SimpleEvent);
 MainFrame::~MainFrame() = default;
 
 MainFrame::MainFrame() :
-DPIFrame(NULL, wxID_ANY, "", wxDefaultPosition, wxDefaultSize, BORDERLESS_FRAME_STYLE, "mainframe")
+DPIFrame(NULL, wxID_ANY, SLIC3R_APP_DISPLAY_NAME, wxDefaultPosition, wxDefaultSize, BORDERLESS_FRAME_STYLE, "mainframe")
     , m_printhost_queue_dlg(new PrintHostQueueDialog(this))
     // BBS
     , m_recent_projects(18)
@@ -509,7 +513,7 @@ DPIFrame(NULL, wxID_ANY, "", wxDefaultPosition, wxDefaultSize, BORDERLESS_FRAME_
     default:
     case GUI_App::EAppMode::Editor:
         m_taskbar_icon = std::make_unique<OrcaSlicerTaskBarIcon>(wxTBI_DOCK);
-        m_taskbar_icon->SetIcon(wxIcon(Slic3r::var("OrcaSlicer-mac_256px.ico"), wxBITMAP_TYPE_ICO), "OrcaSlicer");
+        m_taskbar_icon->SetIcon(wxIcon(Slic3r::var("OrcaSlicer-mac_256px.ico"), wxBITMAP_TYPE_ICO), SLIC3R_APP_DISPLAY_NAME);
         break;
     case GUI_App::EAppMode::GCodeViewer:
         break;
@@ -1374,6 +1378,10 @@ void MainFrame::shutdown()
 
     if (m_plater != nullptr) {
         m_plater->get_ui_job_worker().cancel_all();
+
+#ifdef SLIC3R_OPENAXIS
+        m_plater->shutdown_openaxis();
+#endif
 
         // Unbinding of wxWidgets event handling in canvases needs to be done here because on MAC,
         // when closing the application using Command+Q, a mouse event is triggered after this lambda is completed,
@@ -2911,6 +2919,14 @@ wxMenu* MainFrame::generate_help_menu()
 {
     wxMenu* helpMenu = new wxMenu();
 
+#ifdef SLIC3R_OPENAXIS
+    helpMenu->Append(wxID_ANY, wxString::FromUTF8("OrcaSlicer " SoftFever_VERSION " — Rotatrix port (") + build_commit_label + ")")->Enable(false);
+    append_menu_item(helpMenu, wxID_ANY, "Releases of this build",
+        "Open the releases page of this unofficial build in your browser",
+        [](wxCommandEvent&) { wxLaunchDefaultBrowser("https://github.com/capybarabutter/OrcaSlicer/releases"); });
+    helpMenu->AppendSeparator();
+#endif
+
     // shortcut key
     append_shortcut_item(helpMenu, Shortcut::KeyboardShortcuts, false, _L("Keyboard Shortcuts"), _L("Show the list of keyboard shortcuts"),
         [](wxCommandEvent&) { wxGetApp().keyboard_shortcuts(ShortcutContext::Global); });
@@ -2954,14 +2970,10 @@ wxMenu* MainFrame::generate_help_menu()
     //    [](wxCommandEvent&) {
     //        //TODO
     //    });
-    // Check New Version
+#ifndef SLIC3R_OPENAXIS
     append_menu_item(helpMenu, wxID_ANY, _L("Check for Updates"), _L("Check for Updates"),
-        [](wxCommandEvent&) {
-            wxGetApp().check_new_version_sf(true, 1);
-        }, "", nullptr, []() {
-            return true;
-        });
-
+        [](wxCommandEvent&) { wxGetApp().check_new_version_sf(true, 1); });
+#endif
     // About
 #ifndef __APPLE__
     wxString about_title = wxString::Format(_L("&About %s"), SLIC3R_APP_FULL_NAME);
@@ -3000,6 +3012,22 @@ static void add_common_publish_menu_items(wxMenu* publish_menu, MainFrame* mainF
             //if (GUI::wxGetApp().plater()->model().objects.empty()) return;
             wxGetApp().open_mall_page_dialog();
         });
+#endif
+}
+
+static void add_openaxis_view_menu_items(wxMenu* menu, MainFrame* main_frame)
+{
+#ifdef SLIC3R_OPENAXIS
+    menu->AppendSeparator();
+    append_menu_check_item(menu, wxID_ANY, "OpenAxis Diagnostics", "Show OpenAxis navigation diagnostics",
+        [](wxCommandEvent&) {
+            if (auto *controller = OpenAxisController::instance()) controller->toggle_diagnostics();
+        }, main_frame,
+        []() { return OpenAxisController::instance() != nullptr; },
+        []() {
+            auto *controller = OpenAxisController::instance();
+            return controller && controller->diagnostics_visible();
+        }, main_frame);
 #endif
 }
 
@@ -3619,6 +3647,10 @@ void MainFrame::init_menubar_as_editor()
         "", nullptr, []() { return true; }, this, 1);
     //parent_menu->Insert(1, preference_item);
 #endif
+    // Complete View before either the native menu bar or custom top bar consumes it.
+    if (viewMenu)
+        add_openaxis_view_menu_items(viewMenu, this);
+
     // Help menu
     auto helpMenu = generate_help_menu();
 
@@ -3961,7 +3993,10 @@ void MainFrame::init_menubar_as_gcodeviewer()
 
     m_menubar = new wxMenuBar();
     m_menubar->Append(fileMenu, _L("&File"));
-    if (viewMenu != nullptr) m_menubar->Append(viewMenu, _L("&View"));
+    if (viewMenu != nullptr) {
+        add_openaxis_view_menu_items(viewMenu, this);
+        m_menubar->Append(viewMenu, _L("&View"));
+    }
     // Add additional menus from C++
     wxGetApp().add_config_menu(m_menubar);
     m_menubar->Append(helpMenu, _L("&Help"));

@@ -424,6 +424,10 @@ public:
     void set_light_top_dir(const Vec3d& direction);
     // ORCA: the untinted highlight of the filaments, which the canvas gives them in realistic view only
     void set_gloss(bool gloss) { m_viewer.set_gloss(gloss); }
+#ifdef SLIC3R_OPENAXIS
+    // Geometry only: no legend, sliders, shell models or sequential marker. Translucent toolpaths are included.
+    void render_openaxis_geometry();
+#endif
     //BBS
     // void _render_calibration_thumbnail_internal(ThumbnailData& thumbnail_data, const ThumbnailsParams& thumbnail_params, PartPlateList& partplate_list, OpenGLManager& opengl_manager);
     // void _render_calibration_thumbnail_framebuffer(ThumbnailData& thumbnail_data, unsigned int w, unsigned int h, const ThumbnailsParams& thumbnail_params, PartPlateList& partplate_list, OpenGLManager& opengl_manager);

@@ -1,3 +1,10 @@
+# OrcaSlicer 2.5.4 — Rotatrix port (unofficial)
+
+This is an unofficial OrcaSlicer build with OpenAxis navigation for Rotatrix,
+ported from David Liu's [Rotatrix build](https://github.com/rotatrix/OrcaSlicer) of 2.4.2.
+It is not a release of, or endorsed by, OrcaSlicer or Rotatrix.
+See [OpenAxis integration](docs/HLSD/OpenAxis.md) for build instructions.
+
 <div align="center">
 
 <picture>

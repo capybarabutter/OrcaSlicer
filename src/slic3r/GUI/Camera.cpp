@@ -51,6 +51,7 @@ std::string Camera::get_type_as_string() const
 void Camera::set_type(EType type)
 {
     if (m_type != type && (type == EType::Ortho || type == EType::Perspective)) {
+        leave_external_view();
         m_type = type;
         m_prevent_auto_type = true;
         if (m_update_config_on_type_change_enabled) {
@@ -94,6 +95,7 @@ void Camera::translate(const Vec3d& displacement) {
 
 void Camera::set_target(const Vec3d& target)
 {
+    leave_external_view();
     //BBS do not check validation
     //const Vec3d new_target = validate_target(target);
     update_target();
@@ -107,6 +109,7 @@ void Camera::set_target(const Vec3d& target)
 
 void Camera::set_zoom(double zoom)
 {
+    leave_external_view();
     // Don't allow to zoom too far outside the scene.
     const double zoom_min = min_zoom();
     if (zoom_min > 0.0)
@@ -118,6 +121,7 @@ void Camera::set_zoom(double zoom)
 
 void Camera::select_view(const std::string& direction)
 {
+    leave_external_view();
     if (direction == "iso") {
         set_default_orientation();
         auto_type(EType::Perspective);
@@ -297,7 +301,7 @@ void Camera::apply_projection(const BoundingBoxf3& box, double near_z, double fa
     m_frustrum_zs = calc_tight_frustrum_zs_around(box);
 
     if (near_z > 0.0)
-        m_frustrum_zs.first = std::max(std::min(m_frustrum_zs.first, near_z), FrustrumMinNearZ);
+        m_frustrum_zs.first = std::max(std::min(m_frustrum_zs.first, near_z), m_auto_adjust_distance ? FrustrumMinNearZ : 0.01);
 
     if (far_z > 0.0)
         m_frustrum_zs.second = std::max(m_frustrum_zs.second, far_z);
@@ -365,6 +369,7 @@ void Camera::zoom_to_box(const BoundingBoxf3& box, double margin_factor)
     // Calculate the zoom factor needed to adjust the view around the given box.
     const double zoom = calc_zoom_to_bounding_box_factor(box, margin_factor);
     if (zoom > 0.0) {
+        leave_external_view();
         m_zoom = zoom;
         // center view around box center
         set_target(box.center());
@@ -376,6 +381,7 @@ void Camera::zoom_to_volumes(const GLVolumePtrs& volumes, double margin_factor)
     Vec3d center;
     const double zoom = calc_zoom_to_volumes_factor(volumes, center, margin_factor);
     if (zoom > 0.0) {
+        leave_external_view();
         m_zoom = zoom;
         // center view around the calculated center
         set_target(center);
@@ -439,6 +445,7 @@ void Camera::debug_render() const
 
 void Camera::rotate_on_sphere_with_target(double delta_azimut_rad, double delta_zenit_rad, bool apply_limits, Vec3d target)
 {
+    leave_external_view();
     m_zenit += Geometry::rad2deg(delta_zenit_rad);
     if (apply_limits) {
         if (m_zenit > 90.0f) {
@@ -461,6 +468,7 @@ void Camera::rotate_on_sphere_with_target(double delta_azimut_rad, double delta_
 
 void Camera::rotate_on_sphere(double delta_azimut_rad, double delta_zenit_rad, bool apply_limits)
 {
+    leave_external_view();
     m_zenit += Geometry::rad2deg(delta_zenit_rad);
     if (apply_limits) {
         if (m_zenit > 90.0f) {
@@ -483,6 +491,7 @@ void Camera::rotate_on_sphere(double delta_azimut_rad, double delta_zenit_rad, b
 //BBS rotate with target
 void Camera::rotate_local_with_target(const Vec3d& rotation_rad, Vec3d target)
 {
+    leave_external_view();
     double angle = rotation_rad.norm();
     if (std::abs(angle) > EPSILON) {
 	    Vec3d translation = m_view_matrix.translation() + m_view_rotation * target;
@@ -497,6 +506,7 @@ void Camera::rotate_local_with_target(const Vec3d& rotation_rad, Vec3d target)
 // Virtual trackball, rotate around an axis, where the eucledian norm of the axis gives the rotation angle in radians.
 void Camera::rotate_local_around_target(const Vec3d& rotation_rad)
 {
+    leave_external_view();
     const double angle = rotation_rad.norm();
     if (std::abs(angle) > EPSILON) {
         const Vec3d translation = m_view_matrix.translation() + m_view_rotation * m_target;
@@ -510,6 +520,7 @@ void Camera::rotate_local_around_target(const Vec3d& rotation_rad)
 
 void Camera::set_rotation(const Transform3d& rotation)
 {
+    leave_external_view();
     const Vec3d translation = m_view_matrix.translation() + m_view_rotation * m_target;
     m_view_rotation = Eigen::Quaterniond(rotation.matrix().template block<3, 3>(0, 0));
     m_view_rotation.normalize();
@@ -539,7 +550,11 @@ std::pair<double, double> Camera::calc_tight_frustrum_zs_around(const BoundingBo
         far_z = mid_z + half_size;
     }
 
-    if (near_z < FrustrumMinNearZ) {
+    if (!m_auto_adjust_distance) {
+        near_z = std::max(near_z, 0.01);
+        far_z = std::max(far_z, near_z + FrustrumMinZRange);
+    }
+    else if (near_z < FrustrumMinNearZ) {
         const double delta = FrustrumMinNearZ - near_z;
         set_distance(m_distance + delta);
         near_z += delta;
@@ -688,6 +703,11 @@ void Camera::set_distance(double distance)
 
 void Camera::load_camera_view(Camera& cam)
 {
+    m_auto_adjust_distance = cam.m_auto_adjust_distance;
+#ifdef SLIC3R_OPENAXIS
+    // External navigation changes the distance, so it has to travel with the view matrix.
+    m_distance = cam.get_distance();
+#endif
     m_target = cam.get_target();
     m_zoom = cam.get_zoom();
     m_scene_box = cam.get_scene_box();
@@ -697,6 +717,28 @@ void Camera::load_camera_view(Camera& cam)
     m_view_rotation = cam.get_view_rotation();
     m_frustrum_zs = cam.get_z_range();
     m_zenit = cam.get_zenit();
+}
+
+void Camera::set_external_view(const Vec3d& position, const Vec3d& target, const Vec3d& up, double zoom)
+{
+    look_at(position, target, up);
+    m_zoom = zoom;
+    m_auto_adjust_distance = false;
+}
+
+void Camera::leave_external_view()
+{
+    if (m_auto_adjust_distance)
+        return;
+    m_auto_adjust_distance = true;
+    // External navigation leaves the pivot depth as the distance, which sets the perspective.
+    const double old_distance = m_distance;
+    set_distance(DefaultDistance);
+    if (m_type == EType::Perspective) {
+        // Keep the projection in step until the next frame: a mouse pan combines it with the eye position.
+        m_projection_matrix.matrix()(0, 0) *= m_distance / old_distance;
+        m_projection_matrix.matrix()(1, 1) *= m_distance / old_distance;
+    }
 }
 
 void Camera::look_at(const Vec3d& position, const Vec3d& target, const Vec3d& up)

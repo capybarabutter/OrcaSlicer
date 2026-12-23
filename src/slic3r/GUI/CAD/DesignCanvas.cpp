@@ -64,6 +64,7 @@ namespace GUI {
 // at 45 degrees and stays Prepare's and the thumbnails'.
 static void select_iso_view(Camera& camera)
 {
+    camera.leave_external_view();
     const Vec3d target = camera.get_target();
     camera.look_at(target + camera.get_distance() * Vec3d(1., -1., 1.).normalized(), target, Vec3d::UnitZ());
     camera.auto_type(Camera::EType::Perspective);

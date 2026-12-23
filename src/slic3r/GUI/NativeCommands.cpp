@@ -616,7 +616,12 @@ std::vector<NativeCommand> build_command_catalog()
         return AppActionRunResult{AppActionRunResult::Level::Success};
     });
     add_with_icon("help_check_updates", L("Check for Updates"), L("Help"), "refresh", [](const std::string&) {
+#ifdef SLIC3R_OPENAXIS
+        // The update check is off in this build; show its own releases instead.
+        wxLaunchDefaultBrowser("https://github.com/capybarabutter/OrcaSlicer/releases", wxBROWSER_NEW_WINDOW);
+#else
         wxGetApp().check_new_version_sf(true, 1);
+#endif
         return AppActionRunResult{AppActionRunResult::Level::Success};
     });
     add_with_icon("help_about", L("About OrcaSlicer"), L("Help"), "OrcaSlicer_gradient_circle", [](const std::string&) {
