@@ -25,7 +25,7 @@ if(SLIC3R_OPENAXIS)
         include(FetchContent)
         FetchContent_Declare(openaxis
             GIT_REPOSITORY https://github.com/rotatrix/openaxis.git
-            GIT_TAG cpp/v1.0.0-rc.1
+            GIT_TAG acc4da095cde6747556245b4b6c110c16b968b6b # cpp/v1.0.0-rc.1
             SOURCE_SUBDIR cpp
         )
         FetchContent_MakeAvailable(openaxis)

@@ -590,7 +590,7 @@ private:
     wxColour m_progress_bg_color;
     wxColour m_progress_fg_color;
 
-    wxString m_text_version = "Rotatrix Build (unofficial)\n" + GUI_App::format_display_version();
+    wxString m_text_version = "Rotatrix port (unofficial)\n" + GUI_App::format_display_version();
     wxString m_text_action  = _L("Loading configuration") + dots;
     int      m_progress     = 0;
     int      m_progress_h   = 6;
@@ -6628,7 +6628,7 @@ void maybe_attach_updater_signature(Http& http, const std::string& canonical_que
 void GUI_App::check_new_version_sf(bool show_tips, int by_user)
 {
 #ifdef SLIC3R_OPENAXIS
-    // Rotatrix application updates are manual; ignore inherited updater preferences.
+    // Official updates would replace this build; ignore inherited updater preferences.
     return;
 #endif
     AppConfig* app_config = wxGetApp().app_config;
@@ -6900,7 +6900,7 @@ void GUI_App::request_new_version(int by_user)
 void GUI_App::enter_force_upgrade()
 {
 #ifdef SLIC3R_OPENAXIS
-    // Rotatrix application updates are manual; ignore inherited updater preferences.
+    // Official updates would replace this build; ignore inherited updater preferences.
     return;
 #endif
     wxCommandEvent *evt = new wxCommandEvent(EVT_ENTER_FORCE_UPGRADE);

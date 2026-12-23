@@ -25,7 +25,7 @@ Ordinary Preview picks also sample visible toolpath geometry in a separate depth
 buffer, respecting the viewer's current layer and visibility filters. Selection
 picks remain limited to selected model volumes.
 
-Help > OpenAxis Diagnostics opens a compact connection, focus, and gesture panel.
+View > OpenAxis Diagnostics shows a compact connection, focus, and gesture panel.
 Viewport evidence is enabled while the panel is open; the pivot remains visible
 independently. Logs are available in the external Rotatrix log viewer.
 
@@ -43,3 +43,12 @@ ctest --test-dir build_openaxis_checks -C Release --output-on-failure
 In a GUI build, verify rotation, pan, zoom, native mouse input after navigation,
 plate switching, selection-only picking, and focus loss in Prepare and Preview.
 Open and close the diagnostics panel and confirm viewport evidence follows it.
+
+## This build
+
+This port has its own name, turns off the official update check and links to its
+own releases. It shares its settings and its Windows installation with an official
+OrcaSlicer, so the installer replaces an installed copy; the portable package does
+not. CMake fetches the SDK at `acc4da095cde6747556245b4b6c110c16b968b6b`
+(`cpp/v1.0.0-rc.1`). The licenses of the SDK and its bundled IXWebSocket ship in
+`resources/`.

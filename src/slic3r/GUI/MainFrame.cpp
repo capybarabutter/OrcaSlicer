@@ -2915,10 +2915,10 @@ wxMenu* MainFrame::generate_help_menu()
     wxMenu* helpMenu = new wxMenu();
 
 #ifdef SLIC3R_OPENAXIS
-    helpMenu->Append(wxID_ANY, wxString::FromUTF8("OrcaSlicer " SoftFever_VERSION " — Rotatrix " ROTATRIX_VERSION " (") + build_commit_label + ")")->Enable(false);
-    append_menu_item(helpMenu, wxID_ANY, _L("Download Rotatrix builds…"),
-        _L("Open the Rotatrix releases page in your browser"),
-        [](wxCommandEvent&) { wxLaunchDefaultBrowser("https://github.com/rotatrix/OrcaSlicer/releases"); });
+    helpMenu->Append(wxID_ANY, wxString::FromUTF8("OrcaSlicer " SoftFever_VERSION " — Rotatrix port (") + build_commit_label + ")")->Enable(false);
+    append_menu_item(helpMenu, wxID_ANY, "Releases of this build",
+        "Open the releases page of this unofficial build in your browser",
+        [](wxCommandEvent&) { wxLaunchDefaultBrowser("https://github.com/capybarabutter/OrcaSlicer/releases"); });
     helpMenu->AppendSeparator();
 #endif
 
