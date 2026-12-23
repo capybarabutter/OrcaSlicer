@@ -14483,7 +14483,7 @@ void Plater::priv::set_project_name(const wxString& project_name)
         wxGetApp().mainframe->update_title_colour_after_set_title();
 #else
     wxGetApp().mainframe->SetTitle(m_project_name + " - " + SLIC3R_APP_DISPLAY_NAME);
-    wxGetApp().mainframe->topbar()->SetTitle(m_project_name + " - " + SLIC3R_APP_DISPLAY_NAME);
+    wxGetApp().mainframe->topbar()->SetTitle(m_project_name);
 #endif
 }
 
@@ -14503,7 +14503,7 @@ void Plater::priv::update_title_dirty_status()
     wxGetApp().mainframe->update_title_colour_after_set_title();
 #else
     wxGetApp().mainframe->SetTitle(title + " - " + SLIC3R_APP_DISPLAY_NAME);
-    wxGetApp().mainframe->topbar()->SetTitle(title + " - " + SLIC3R_APP_DISPLAY_NAME);
+    wxGetApp().mainframe->topbar()->SetTitle(title);
 #endif    
 }
 
