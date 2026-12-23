@@ -94,6 +94,7 @@
 #include "I18N.hpp"
 #ifdef SLIC3R_OPENAXIS
 #include "BuildCommit.hpp"
+#include "OpenAxisController.hpp"
 #endif
 #include "GLCanvas3D.hpp"
 #include "Plater.hpp"

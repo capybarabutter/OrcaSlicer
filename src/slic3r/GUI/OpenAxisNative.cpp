@@ -5,15 +5,35 @@
 #include "GUI_App.hpp"
 #include "Plater.hpp"
 #include "PartPlate.hpp"
+#include "3DScene.hpp"
+#include "Camera.hpp"
+#include "MeshUtils.hpp"
+#include "SceneRaycaster.hpp"
+#include "Selection.hpp"
+#include "libslic3r/BoundingBox.hpp"
+#include "libslic3r/Model.hpp"
+#include "libslic3r/ObjectID.hpp"
+#include "libslic3r/Point.hpp"
 #include <glad/gl.h>
-#include <imgui/imgui.h>
+#include <imgui.h>
+#include <openaxis/diagnostics.hpp>
+#include <openaxis/geometry.hpp>
 #include <openaxis/logging.hpp>
+#include <openaxis/protocol.hpp>
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
 #include <sstream>
 #include <cmath>
 #include <limits>
+#include <string>
 #include <boost/log/trivial.hpp>
 #include <wx/dialog.h>
 #include <wx/modalhook.h>
+#include <wx/toplevel.h>
+#include <wx/window.h>
 
 namespace Slic3r::GUI {
 using openaxis::Value;

@@ -6,14 +6,35 @@
 #include "GLCanvas3D.hpp"
 #include "GUI_App.hpp"
 #include "Plater.hpp"
+#include "Camera.hpp"
+#include "libslic3r/Point.hpp"
 #include "libslic3r/libslic3r.h"
-#include <imgui/imgui.h>
+#include <imgui.h>
+#include <openaxis/client.hpp>
+#include <openaxis/connection_manager.hpp>
+#include <openaxis/geometry.hpp>
+#include <openaxis/logging.hpp>
+#include <openaxis/messages.hpp>
+#include <openaxis/navigation.hpp>
+#include <openaxis/process_identity.hpp>
+#include <openaxis/protocol.hpp>
+#include <openaxis/scheduler.hpp>
+#include <wx/app.h>
 #include <wx/dialog.h>
+#include <wx/gdicmn.h>
 #include <wx/glcanvas.h>
+#include <wx/utils.h>
+#include <any>
 #include <sstream>
 #include <cmath>
+#include <exception>
 #include <limits>
+#include <memory>
+#include <optional>
 #include <stdexcept>
+#include <string>
+#include <utility>
+#include <vector>
 #include <boost/log/trivial.hpp>
 
 namespace Slic3r::GUI {

@@ -3,14 +3,17 @@
 #pragma once
 #include <algorithm>
 #include <cmath>
+#include <functional>
 #include <limits>
 #include <map>
 #include <memory>
 #include <mutex>
 #include <openaxis/diagnostics.hpp>
 #include <openaxis/scheduler.hpp>
+#include <utility>
 #include <vector>
 #include <wx/app.h>
+#include <wx/event.h>
 #include <wx/timer.h>
 
 namespace Slic3r::GUI {

@@ -1,5 +1,9 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
+#include <cmath>
+#include <cstdlib>
+#include "libslic3r/BoundingBox.hpp"
+#include "libslic3r/Point.hpp"
 #include "slic3r/GUI/Camera.hpp"
 
 using namespace Slic3r;

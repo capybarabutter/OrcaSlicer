@@ -5,10 +5,16 @@
 #include <optional>
 #include <string>
 #include "Camera.hpp"
+#include "libslic3r/Point.hpp"
 #include <vector>
+#include <openaxis/client.hpp>
 #include <openaxis/connection_manager.hpp>
+#include <openaxis/diagnostics.hpp>
+#include <openaxis/geometry.hpp>
 #include <openaxis/logging.hpp>
+#include <openaxis/messages.hpp>
 #include <openaxis/navigation.hpp>
+#include <openaxis/protocol.hpp>
 
 namespace Slic3r::GUI {
 class GLCanvas3D;
