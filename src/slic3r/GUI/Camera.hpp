@@ -68,6 +68,7 @@ private:
     double m_distance{ DefaultDistance };
     double m_gui_scale{ 1.0 };
     bool m_auto_adjust_distance{ true };
+    void leave_external_view();
 
     std::array<int, 4> m_viewport;
     Transform3d m_view_matrix{ Transform3d::Identity() };

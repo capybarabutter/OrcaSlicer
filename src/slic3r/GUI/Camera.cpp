@@ -362,10 +362,10 @@ void Camera::apply_projection(double left, double right, double bottom, double t
 
 void Camera::zoom_to_box(const BoundingBoxf3& box, double margin_factor)
 {
-    m_auto_adjust_distance = true;
     // Calculate the zoom factor needed to adjust the view around the given box.
     const double zoom = calc_zoom_to_bounding_box_factor(box, margin_factor);
     if (zoom > 0.0) {
+        leave_external_view();
         m_zoom = zoom;
         // center view around box center
         set_target(box.center());
@@ -374,10 +374,10 @@ void Camera::zoom_to_box(const BoundingBoxf3& box, double margin_factor)
 
 void Camera::zoom_to_volumes(const GLVolumePtrs& volumes, double margin_factor)
 {
-    m_auto_adjust_distance = true;
     Vec3d center;
     const double zoom = calc_zoom_to_volumes_factor(volumes, center, margin_factor);
     if (zoom > 0.0) {
+        leave_external_view();
         m_zoom = zoom;
         // center view around the calculated center
         set_target(center);
@@ -715,6 +715,15 @@ void Camera::set_external_view(const Vec3d& position, const Vec3d& target, const
     look_at(position, target, up);
     m_zoom = zoom;
     m_auto_adjust_distance = false;
+}
+
+void Camera::leave_external_view()
+{
+    if (m_auto_adjust_distance)
+        return;
+    m_auto_adjust_distance = true;
+    // External navigation leaves the pivot depth as the distance, which sets the perspective.
+    set_distance(DefaultDistance);
 }
 
 void Camera::look_at(const Vec3d& position, const Vec3d& target, const Vec3d& up)

@@ -70,4 +70,16 @@ TEST_CASE("External camera views survive projection updates and native presets",
     camera.zoom_to_box(scene);
     camera.apply_projection(scene);
     REQUIRE(camera.get_near_z() >= Camera::FrustrumMinNearZ);
+
+    // Fitting the scene after a close-up gives the view a camera that was never moved externally has.
+    Camera fresh;
+    fresh.set_type(type);
+    fresh.set_scene_box(scene);
+    fresh.set_viewport(0, 0, 1200, 800);
+    fresh.select_view("front"); // The last preset the loop above selected.
+    fresh.zoom_to_box(scene);
+    fresh.apply_projection(scene);
+    REQUIRE(std::abs(camera.get_distance() - fresh.get_distance()) < 1e-6);
+    REQUIRE(camera.get_view_matrix().matrix().isApprox(fresh.get_view_matrix().matrix(), 1e-8));
+    REQUIRE(camera.get_projection_matrix().matrix().isApprox(fresh.get_projection_matrix().matrix(), 1e-8));
 }

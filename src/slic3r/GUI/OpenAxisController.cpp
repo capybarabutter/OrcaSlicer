@@ -1,5 +1,6 @@
 // Copied from oss-forks/shared/prusaslicer-family/OpenAxisController.cpp
 // Keep copies aligned; see that directory's README.md.
+// This port changes its copy: the destructor clears only its own instance.
 #include "OpenAxisController.hpp"
 #include "OpenAxisScheduler.hpp"
 #include "3DScene.hpp"
