@@ -75,6 +75,8 @@ TEST_CASE("Native camera commands leave an external view", "[Camera]")
         [](Camera& c) { c.rotate_on_sphere_with_target(0.3, -0.3, true, Vec3d(0, 0, 10)); },
         [](Camera& c) { c.rotate_local_around_target(Vec3d(0.3, 0.2, 0)); },
         [](Camera& c) { c.rotate_local_with_target(Vec3d(0.3, 0.2, 0), Vec3d(0, 0, 10)); },
+        [](Camera& c) { c.set_target(Vec3d(0, 0, 10)); },
+        [](Camera& c) { c.select_next_type(); },
     };
     const auto type = GENERATE(Camera::EType::Perspective, Camera::EType::Ortho);
     const BoundingBoxf3 scene = test_scene();
@@ -82,16 +84,21 @@ TEST_CASE("Native camera commands leave an external view", "[Camera]")
     set_up(camera, type);
     for (double depth : {200.0, 30.0, 2.0, 0.1}) {
         for (const Command turn : turns) {
+            camera.set_type(type);
             look_externally(camera, depth);
             camera.apply_projection(scene);
             const double scale = scale_at_target(camera);
             turn(camera);
+            // The projection follows at once, not only with the next frame.
+            if (camera.get_type() == type)
+                REQUIRE(std::abs(scale_at_target(camera) / scale - 1) < 1e-6);
             camera.apply_projection(scene);
             // The eye is outside the scene again, and the target has kept its place and size.
             REQUIRE(camera.get_near_z() >= Camera::FrustrumMinNearZ);
             REQUIRE((camera.get_target() - Vec3d(0, 0, 10)).norm() < 1e-6);
             REQUIRE(std::abs(scale_at_target(camera) / scale - 1) < 1e-6);
         }
+        camera.set_type(type);
         look_externally(camera, depth);
         camera.update_zoom(-1.0);
         camera.apply_projection(scene);

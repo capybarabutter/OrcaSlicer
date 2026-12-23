@@ -186,8 +186,8 @@ public:
     void look_at(const Vec3d& position, const Vec3d& target, const Vec3d& up);
     // External navigation clips near-eye geometry instead of moving the camera.
     void set_external_view(const Vec3d& position, const Vec3d& target, const Vec3d& up, double zoom);
-    // Back to the native distance, keeping the target and its size on screen. Native zooms, rotations
-    // and presets do this first; a pan keeps the external view.
+    // Back to the native distance, keeping the target and its size on screen. Every native command that
+    // changes the view does this first, except translate(): a pan keeps the external view.
     void leave_external_view();
 
     double max_zoom() const { return 250.0; }

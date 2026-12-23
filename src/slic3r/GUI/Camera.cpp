@@ -51,6 +51,7 @@ std::string Camera::get_type_as_string() const
 void Camera::set_type(EType type)
 {
     if (m_type != type && (type == EType::Ortho || type == EType::Perspective)) {
+        leave_external_view();
         m_type = type;
         m_prevent_auto_type = true;
         if (m_update_config_on_type_change_enabled) {
@@ -94,6 +95,7 @@ void Camera::translate(const Vec3d& displacement) {
 
 void Camera::set_target(const Vec3d& target)
 {
+    leave_external_view();
     //BBS do not check validation
     //const Vec3d new_target = validate_target(target);
     update_target();
@@ -730,7 +732,13 @@ void Camera::leave_external_view()
         return;
     m_auto_adjust_distance = true;
     // External navigation leaves the pivot depth as the distance, which sets the perspective.
+    const double old_distance = m_distance;
     set_distance(DefaultDistance);
+    if (m_type == EType::Perspective) {
+        // Keep the projection in step until the next frame: a mouse pan combines it with the eye position.
+        m_projection_matrix.matrix()(0, 0) *= m_distance / old_distance;
+        m_projection_matrix.matrix()(1, 1) *= m_distance / old_distance;
+    }
 }
 
 void Camera::look_at(const Vec3d& position, const Vec3d& target, const Vec3d& up)
