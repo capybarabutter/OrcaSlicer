@@ -694,8 +694,9 @@ void Camera::set_distance(double distance)
 
 void Camera::load_camera_view(Camera& cam)
 {
-    m_distance = cam.get_distance();
     m_auto_adjust_distance = cam.m_auto_adjust_distance;
+    if (!m_auto_adjust_distance)
+        m_distance = cam.get_distance();
     m_target = cam.get_target();
     m_zoom = cam.get_zoom();
     m_scene_box = cam.get_scene_box();

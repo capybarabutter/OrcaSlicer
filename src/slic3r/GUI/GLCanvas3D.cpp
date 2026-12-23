@@ -1748,6 +1748,29 @@ void GLCanvas3D::update_openaxis_projection()
     wxGetApp().plater()->get_camera().apply_projection(_max_bounding_box(true, true, true));
 }
 
+void GLCanvas3D::drop_openaxis_plate()
+{
+    m_scene_raycaster.remove_raycasters(SceneRaycaster::EType::Bed);
+    m_hover_plate_idxs.clear();
+    m_openaxis_plate_raycaster.reset();
+    m_openaxis_plate_index = -1;
+}
+
+void GLCanvas3D::register_openaxis_plate(PartPlate& plate)
+{
+    drop_openaxis_plate();
+    plate.register_raycasters_for_picking(*this, true);
+    const auto& registered = *m_scene_raycaster.get_raycasters(SceneRaycaster::EType::Bed);
+    if (registered.empty())
+        return;
+    const int id = SceneRaycaster::decode_id(SceneRaycaster::EType::Bed, registered.front()->get_id());
+    m_openaxis_plate_raycaster = std::make_unique<MeshRaycaster>(
+        TriangleMesh(*registered.front()->get_raycaster()->get_aabb_mesh().get_triangle_mesh()));
+    m_openaxis_plate_index = plate.get_index();
+    m_scene_raycaster.remove_raycasters(SceneRaycaster::EType::Bed);
+    m_scene_raycaster.add_raycaster(SceneRaycaster::EType::Bed, id, *m_openaxis_plate_raycaster, Transform3d::Identity());
+}
+
 std::optional<Vec3d> GLCanvas3D::openaxis_gcode_hit(const Vec2d& pixel)
 {
     // Toolpaths have no raycasters. Use an isolated depth attachment, never the
@@ -2733,7 +2756,15 @@ void GLCanvas3D::_render_frame(bool scene_dirty, bool only_init)
         scene_dirty = true;
 
 #ifdef SLIC3R_OPENAXIS
-    if (auto *controller = OpenAxisController::instance()) controller->poll();
+    if (auto *controller = OpenAxisController::instance()) {
+        controller->poll();
+        // The indicator is drawn with the scene and reads its depth, which a reused scene lacks.
+        if (controller->pivot_visible(*this))
+            scene_dirty = true;
+    }
+    if (m_openaxis_plate_raycaster != nullptr &&
+        m_openaxis_plate_index != wxGetApp().plater()->get_partplate_list().get_curr_plate_index())
+        drop_openaxis_plate();
 #endif
 
     if (m_picking_enabled && !m_benchmarking) {
@@ -4026,9 +4057,10 @@ void GLCanvas3D::load_gcode_preview(const GCodeProcessorResult& gcode_result, co
     if (!wxGetApp().init_opengl())
         return;
 
+#ifdef SLIC3R_OPENAXIS
     // Preview displays the current plate body, without the model-view toolbar.
-    m_scene_raycaster.remove_raycasters(SceneRaycaster::EType::Bed);
-    plate->register_raycasters_for_picking(*this, true);
+    register_openaxis_plate(*plate);
+#endif
 
     //BBS: init is called in GLCanvas3D.render()
     //when load gcode directly, it is too late

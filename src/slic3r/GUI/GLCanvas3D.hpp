@@ -99,6 +99,7 @@ namespace CustomGCode { struct Item; }
 namespace GUI {
 
 class Bed3D;
+class PartPlate;
 class PartPlateList;
 #ifdef SLIC3R_CAD
 class DesignSketchTool;   // Design tab: interactive 2D sketch tool
@@ -648,6 +649,12 @@ private:
     wxGLCanvas* m_canvas;
 #ifdef SLIC3R_OPENAXIS
     std::uint64_t m_openaxis_scene_revision = 0;
+    // Preview's own copy of the plate surface. Raycasters are held by raw pointer and a plate
+    // rebuilds its mesh without telling this canvas.
+    std::unique_ptr<MeshRaycaster> m_openaxis_plate_raycaster;
+    int m_openaxis_plate_index = -1;
+    void register_openaxis_plate(PartPlate& plate);
+    void drop_openaxis_plate();
 #endif
     wxGLContext* m_context;
     SceneRaycaster m_scene_raycaster;

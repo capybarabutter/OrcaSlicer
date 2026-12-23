@@ -425,7 +425,7 @@ public:
     // ORCA: the untinted highlight of the filaments, which the canvas gives them in realistic view only
     void set_gloss(bool gloss) { m_viewer.set_gloss(gloss); }
 #ifdef SLIC3R_OPENAXIS
-    // Geometry only: no legend, sliders, shell models or sequential marker.
+    // Geometry only: no legend, sliders, shell models or sequential marker. Translucent toolpaths are included.
     void render_openaxis_geometry();
 #endif
     //BBS

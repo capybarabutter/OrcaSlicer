@@ -26,6 +26,7 @@ class OpenAxisController final : public openaxis::NavigationAdapter {
     void poll();
     void canvas_destroyed(const GLCanvas3D &);
     void render_indicator(GLCanvas3D &);
+    bool pivot_visible(const GLCanvas3D &canvas) const { return &canvas == m_canvas && m_pivot.has_value(); }
     void render_diagnostics(GLCanvas3D &);
     bool diagnostics_visible() const { return m_diagnostics_visible; }
     void toggle_diagnostics();

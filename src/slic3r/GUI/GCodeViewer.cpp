@@ -3244,7 +3244,7 @@ void GCodeViewer::render_translucent_toolpaths(int canvas_width, int canvas_heig
 void GCodeViewer::render_openaxis_geometry()
 {
     const Camera& camera = wxGetApp().plater()->get_camera();
-    m_viewer.render(libvgcode::convert(static_cast<Matrix4f>(camera.get_view_matrix().matrix().cast<float>())),
+    m_viewer.render_depth(libvgcode::convert(static_cast<Matrix4f>(camera.get_view_matrix().matrix().cast<float>())),
         libvgcode::convert(static_cast<Matrix4f>(camera.get_projection_matrix().matrix().cast<float>())));
 }
 #endif
