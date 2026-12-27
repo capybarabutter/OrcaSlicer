@@ -87,6 +87,11 @@ public:
     //
     void render_shadow_casters(const Mat4x4& view_matrix, const Mat4x4& projection_matrix, const Vec3& light_position);
     //
+    // Render the opaque and the translucent toolpaths in one opaque pass, for a caller that
+    // only reads the depth back.
+    //
+    void render_depth(const Mat4x4& view_matrix, const Mat4x4& projection_matrix);
+    //
     // ORCA: realistic view. The shadow map the toolpaths sample, in the given texture unit.
     // intensity == 0, the default, turns the lookup off and restores the plain shading.
     //
@@ -571,6 +576,8 @@ private:
     float  m_shadow_intensity{ 0.0f };
     float  m_shadow_map_texel{ 0.0f };
     bool   m_rendering_shadow_casters{ false };
+    // render_depth() keeps the translucent segments in the opaque pass.
+    bool   m_rendering_depth{ false };
 
     //
     // ORCA: realistic view. Tone set by set_tone(), consumed by the segments shader.

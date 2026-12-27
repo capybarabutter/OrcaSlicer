@@ -746,6 +746,11 @@ public:
     void set_current_canvas_as_dirty();
     void unbind_canvas_event_handlers();
     void reset_canvas_volumes();
+#ifdef SLIC3R_OPENAXIS
+    // Changing the language builds a new Plater before this one is destroyed,
+    // and only one controller may exist.
+    void shutdown_openaxis();
+#endif
 
     // Dispatch a left-click on an IMEX ghost volume in the 3D canvas to the plater-level
     // popover. Implemented in Task 7; stub body for Task 6.

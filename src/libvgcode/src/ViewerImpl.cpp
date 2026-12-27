@@ -1523,6 +1523,13 @@ void ViewerImpl::render(const Mat4x4& view_matrix, const Mat4x4& projection_matr
 #endif // VGCODE_ENABLE_COG_AND_TOOL_MARKERS
 }
 
+void ViewerImpl::render_depth(const Mat4x4& view_matrix, const Mat4x4& projection_matrix)
+{
+    m_rendering_depth = true;
+    render(view_matrix, projection_matrix);
+    m_rendering_depth = false;
+}
+
 void ViewerImpl::render_shadow_casters(const Mat4x4& view_matrix, const Mat4x4& projection_matrix, const Vec3& light_position)
 {
     apply_pending_updates();
@@ -2310,7 +2317,7 @@ void ViewerImpl::render_segments(const Mat4x4& view_matrix, const Mat4x4& projec
     // ORCA: of the count enabled segments, the last translucent_count are the translucent ones
     auto draw = [this, &uni, translucent](size_t count, size_t translucent_count) {
         const size_t first = translucent ? count - translucent_count : 0;
-        if (!m_rendering_shadow_casters)
+        if (!m_rendering_shadow_casters && !m_rendering_depth)
             count = translucent ? translucent_count : count - translucent_count;
         if (count == 0)
             return;
