@@ -1525,9 +1525,10 @@ void ViewerImpl::render(const Mat4x4& view_matrix, const Mat4x4& projection_matr
 
 void ViewerImpl::render_depth(const Mat4x4& view_matrix, const Mat4x4& projection_matrix)
 {
+    // Reset the flag even if rendering throws: the caller carries on, and the flag changes normal rendering.
+    struct Reset { bool& value; ~Reset() { value = false; } } reset{ m_rendering_depth };
     m_rendering_depth = true;
     render(view_matrix, projection_matrix);
-    m_rendering_depth = false;
 }
 
 void ViewerImpl::render_shadow_casters(const Mat4x4& view_matrix, const Mat4x4& projection_matrix, const Vec3& light_position)

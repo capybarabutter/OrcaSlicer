@@ -58,7 +58,7 @@ class OpenAxisScheduler final : public openaxis::Scheduler, private wxEvtHandler
         for (auto &f : due) {
             // Guarded separately: the SDK relies on f() running even if the refresh before it fails.
             if (before_dispatch)
-                openaxis_guarded("refresh", before_dispatch);
+                openaxis_guarded("dispatch", before_dispatch);
             openaxis_guarded("callback", f);
         }
         arm();

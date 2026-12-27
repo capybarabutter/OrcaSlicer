@@ -1,6 +1,6 @@
 // Copied from oss-forks/shared/prusaslicer-family/OpenAxisController.hpp
 // Keep copies aligned; see that directory's README.md.
-// This port adds pivot_visible() to its copy.
+// This port adds pivot_visible() and refresh() to its copy.
 #pragma once
 #include <memory>
 #include <optional>
@@ -29,7 +29,7 @@ class OpenAxisController final : public openaxis::NavigationAdapter {
                        std::vector<std::string> tags);
     ~OpenAxisController();
     static OpenAxisController *instance();
-    // Refresh the bound canvas, focus, cursor and context from the plater.
+    // Refresh the bound canvas, focus, cursor and context from the plater. Does not throw.
     void poll();
     void canvas_destroyed(const GLCanvas3D &);
     void render_indicator(GLCanvas3D &);
@@ -39,6 +39,7 @@ class OpenAxisController final : public openaxis::NavigationAdapter {
     void toggle_diagnostics();
 
   private:
+    void refresh();
     void schedule_diagnostic_expiry();
     struct QueryCapture;
     openaxis::NavigationContext capture_context() override;
@@ -82,6 +83,7 @@ class OpenAxisController final : public openaxis::NavigationAdapter {
     double m_scale = 1;
     std::string m_context;
     bool m_focused = false;
+    bool m_refresh_failed = false;
     int m_x = -1, m_y = -1;
     std::optional<openaxis::Vec3> m_pivot;
     bool m_diagnostics_visible = false;

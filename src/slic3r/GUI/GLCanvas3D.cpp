@@ -2766,7 +2766,7 @@ void GLCanvas3D::_render_frame(bool scene_dirty, bool only_init)
 
 #ifdef SLIC3R_OPENAXIS
     if (auto *controller = OpenAxisController::instance()) {
-        openaxis_guarded("refresh", [&] { controller->poll(); });
+        controller->poll();
         // The indicator is drawn with the scene and reads its depth, which a reused scene lacks.
         if (controller->pivot_visible(*this))
             scene_dirty = true;

@@ -1,7 +1,9 @@
 // Copied from oss-forks/shared/prusaslicer-family/OpenAxisController.cpp
 // Keep copies aligned; see that directory's README.md.
-// This port changes its copy: when the instance is set and cleared, and no picks while a reload is due.
+// This port changes its copy: when the instance is set and cleared, no picks while a reload is due,
+// and exceptions are caught when refreshing and closing.
 #include "OpenAxisController.hpp"
+#include "OpenAxisGuard.hpp"
 #include "OpenAxisScheduler.hpp"
 #include "3DScene.hpp"
 #include "GLCanvas3D.hpp"
@@ -97,9 +99,9 @@ OpenAxisController::OpenAxisController(Camera &camera, const char *app_name,
 OpenAxisController::~OpenAxisController() {
     m_scheduler->before_dispatch = {};
     m_lifetime.reset();
-    m_connection.stop();
-    m_session.close();
-    m_log->close();
+    openaxis_guarded("disconnect", [this] { m_connection.stop(); });
+    openaxis_guarded("session close", [this] { m_session.close(); });
+    openaxis_guarded("log close", [this] { m_log->close(); });
     if (s_instance == this)
         s_instance = nullptr;
 }
@@ -143,9 +145,14 @@ void OpenAxisController::canvas_destroyed(const GLCanvas3D &canvas) {
 }
 bool OpenAxisController::viewport_available() const {
     // A postponed reload leaves raycasters of plates that may be gone.
-    return m_canvas && m_canvas->is_initialized() && !m_canvas->is_reload_delayed() && m_canvas->get_model() && m_width > 0 && m_height > 0;
+    return !m_refresh_failed && m_canvas && m_canvas->is_initialized() && !m_canvas->is_reload_delayed() && m_canvas->get_model() && m_width > 0 && m_height > 0;
 }
 void OpenAxisController::poll() {
+    // After a failed refresh the focus and the view are unknown. Stay unavailable until one succeeds.
+    m_refresh_failed = false;
+    m_refresh_failed = !openaxis_guarded("refresh", [this] { refresh(); });
+}
+void OpenAxisController::refresh() {
     Plater *plater = wxGetApp().plater();
     GLCanvas3D *canvas = plater ? plater->get_current_canvas3D() : nullptr;
     if (canvas != m_canvas) {
