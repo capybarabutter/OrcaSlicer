@@ -95,6 +95,7 @@
 #ifdef SLIC3R_OPENAXIS
 #include "BuildCommit.hpp"
 #include "OpenAxisController.hpp"
+#include "OpenAxisGuard.hpp"
 #endif
 #include "GLCanvas3D.hpp"
 #include "Plater.hpp"
@@ -3021,7 +3022,8 @@ static void add_openaxis_view_menu_items(wxMenu* menu, MainFrame* main_frame)
     menu->AppendSeparator();
     append_menu_check_item(menu, wxID_ANY, "OpenAxis Diagnostics", "Show OpenAxis navigation diagnostics",
         [](wxCommandEvent&) {
-            if (auto *controller = OpenAxisController::instance()) controller->toggle_diagnostics();
+            if (auto *controller = OpenAxisController::instance())
+                openaxis_guarded("diagnostics", [&] { controller->toggle_diagnostics(); });
         }, main_frame,
         []() { return OpenAxisController::instance() != nullptr; },
         []() {

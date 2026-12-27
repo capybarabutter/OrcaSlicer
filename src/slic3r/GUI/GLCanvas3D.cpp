@@ -68,6 +68,7 @@
 #include "GLCanvas3D.hpp"
 #ifdef SLIC3R_OPENAXIS
 #include "OpenAxisController.hpp"
+#include "OpenAxisGuard.hpp"
 #endif
 #include "SequentialPrintClearance.hpp"
 #ifdef SLIC3R_CAD
@@ -1702,7 +1703,8 @@ GLCanvas3D::GLCanvas3D(wxGLCanvas* canvas, Bed3D &bed)
 GLCanvas3D::~GLCanvas3D()
 {
 #ifdef SLIC3R_OPENAXIS
-    if (auto *controller = OpenAxisController::instance()) controller->canvas_destroyed(*this);
+    if (auto *controller = OpenAxisController::instance())
+        openaxis_guarded("canvas close", [&] { controller->canvas_destroyed(*this); });
 #endif
     if (_set_current()) {
         m_scene_cache.reset();
@@ -2764,7 +2766,7 @@ void GLCanvas3D::_render_frame(bool scene_dirty, bool only_init)
 
 #ifdef SLIC3R_OPENAXIS
     if (auto *controller = OpenAxisController::instance()) {
-        controller->poll();
+        openaxis_guarded("refresh", [&] { controller->poll(); });
         // The indicator is drawn with the scene and reads its depth, which a reused scene lacks.
         if (controller->pivot_visible(*this))
             scene_dirty = true;
@@ -2905,7 +2907,8 @@ void GLCanvas3D::_render_frame(bool scene_dirty, bool only_init)
 
     wxGetApp().plater()->get_mouse3d_controller().render_settings_dialog(*this);
 #ifdef SLIC3R_OPENAXIS
-    if (auto *controller = OpenAxisController::instance()) controller->render_diagnostics(*this);
+    if (auto *controller = OpenAxisController::instance())
+        openaxis_guarded("diagnostics", [&] { controller->render_diagnostics(*this); });
 #endif
 
     if (m_canvas_type != ECanvasType::CanvasAssembleView) {
@@ -3086,7 +3089,8 @@ void GLCanvas3D::_render_scene(const Camera& camera, const Size& cnv_size)
     }
 
 #ifdef SLIC3R_OPENAXIS
-    if (auto *controller = OpenAxisController::instance()) controller->render_indicator(*this);
+    if (auto *controller = OpenAxisController::instance())
+        openaxis_guarded("pivot dot", [&] { controller->render_indicator(*this); });
 #endif
     _render_sequential_clearance();
 #if ENABLE_RENDER_SELECTION_CENTER

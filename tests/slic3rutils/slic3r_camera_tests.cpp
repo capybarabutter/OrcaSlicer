@@ -2,10 +2,12 @@
 #include <catch2/generators/catch_generators.hpp>
 #include <cmath>
 #include <cstdlib>
+#include <stdexcept>
 #include "libslic3r/BoundingBox.hpp"
 #include "libslic3r/Point.hpp"
 #include "slic3r/GUI/Camera.hpp"
 #include "slic3r/GUI/OpenAxisCameraMath.hpp"
+#include "slic3r/GUI/OpenAxisGuard.hpp"
 
 using namespace Slic3r;
 using Slic3r::GUI::Camera;
@@ -136,6 +138,16 @@ TEST_CASE("A depth buffer value converts back to the distance from the eye", "[C
             REQUIRE(std::abs(Slic3r::GUI::OpenAxisCameraMath::eye_depth(projection, window) / expected - 1) < 1e-6);
         }
     }
+}
+
+TEST_CASE("Exceptions in the navigation do not reach the application", "[OpenAxis]")
+{
+    using Slic3r::GUI::openaxis_guarded;
+    bool called = false;
+    REQUIRE(openaxis_guarded("test", [&] { called = true; }));
+    REQUIRE(called);
+    REQUIRE_FALSE(openaxis_guarded("test", [] { throw std::runtime_error("expected by the test"); }));
+    REQUIRE_FALSE(openaxis_guarded("test", [] { throw 1; }));
 }
 
 #ifdef SLIC3R_OPENAXIS

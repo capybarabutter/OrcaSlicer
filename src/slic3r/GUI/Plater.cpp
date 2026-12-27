@@ -15720,6 +15720,8 @@ Plater::Plater(wxWindow *parent, MainFrame *main_frame)
             std::vector<std::string>{"app.orcaslicer", "workspace.modeling"});
     } catch (const std::exception& e) {
         BOOST_LOG_TRIVIAL(error) << "OpenAxis navigation is not available: " << e.what();
+    } catch (...) {
+        BOOST_LOG_TRIVIAL(error) << "OpenAxis navigation is not available: unknown exception";
     }
 #endif
     // Initialization performed in the private c-tor

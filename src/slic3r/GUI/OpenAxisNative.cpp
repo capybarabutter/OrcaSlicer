@@ -241,6 +241,8 @@ void OpenAxisController::render_overlay() {
     auto lo = pixel(viewport.pixel(v[0], viewport.top())),
          hi = pixel(viewport.pixel(v[0] + v[2], viewport.top() + v[3]));
     draw->PushClipRect(lo, hi, true);
+    // Also restores the clip area if drawing below throws.
+    struct Clipped { ImDrawList *list; ~Clipped() { list->PopClipRect(); } } clipped{draw};
     for (const auto &segment : frame.segments) {
         auto a = clip(segment.start), b = clip(segment.end);
         if (OpenAxisOverlay::clip_segment(a, b))
@@ -272,6 +274,5 @@ void OpenAxisController::render_overlay() {
         draw->AddText({text_x, y}, color(line.tone), line.text.c_str());
         y += line_height;
     }
-    draw->PopClipRect();
 }
 } // namespace Slic3r::GUI

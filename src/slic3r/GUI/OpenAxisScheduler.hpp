@@ -2,10 +2,9 @@
 // Keep copies aligned; see that directory's README.md.
 // This port changes its copy: exceptions are logged.
 #pragma once
+#include "OpenAxisGuard.hpp"
 #include <algorithm>
-#include <boost/log/trivial.hpp>
 #include <cmath>
-#include <exception>
 #include <functional>
 #include <limits>
 #include <map>
@@ -57,14 +56,10 @@ class OpenAxisScheduler final : public openaxis::Scheduler, private wxEvtHandler
             m_deadlines.erase(m_deadlines.begin(), end);
         }
         for (auto &f : due) {
-            // Navigation is optional: an exception must not reach wx, which would close the application.
-            try {
-                if (before_dispatch)
-                    before_dispatch();
-                f();
-            } catch (const std::exception &e) {
-                BOOST_LOG_TRIVIAL(error) << "OpenAxis: " << e.what();
-            }
+            // Guarded separately: the SDK relies on f() running even if the refresh before it fails.
+            if (before_dispatch)
+                openaxis_guarded("refresh", before_dispatch);
+            openaxis_guarded("callback", f);
         }
         arm();
     }
