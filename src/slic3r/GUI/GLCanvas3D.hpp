@@ -37,6 +37,9 @@
 #include "MeshUtils.hpp"
 #include "GCodeViewer.hpp"
 #include "Camera.hpp"
+#ifdef SLIC3R_OPENAXIS
+#include "OpenAxisController.hpp"
+#endif
 #include "SceneRaycaster.hpp"
 #include "SceneCache.hpp"
 #include "FrameProfiler.hpp"
@@ -96,6 +99,7 @@ namespace CustomGCode { struct Item; }
 namespace GUI {
 
 class Bed3D;
+class PartPlate;
 class PartPlateList;
 #ifdef SLIC3R_CAD
 class DesignSketchTool;   // Design tab: interactive 2D sketch tool
@@ -643,6 +647,15 @@ public:
 private:
     bool m_is_dark = false;
     wxGLCanvas* m_canvas;
+#ifdef SLIC3R_OPENAXIS
+    std::uint64_t m_openaxis_scene_revision = 0;
+    // Preview's own copy of the plate surface. Raycasters are held by raw pointer and a plate
+    // rebuilds its mesh without telling this canvas.
+    std::unique_ptr<MeshRaycaster> m_openaxis_plate_raycaster;
+    int m_openaxis_plate_index = -1;
+    void register_openaxis_plate(PartPlate& plate);
+    void drop_openaxis_plate();
+#endif
     wxGLContext* m_context;
     SceneRaycaster m_scene_raycaster;
     Bed3D &m_bed;
@@ -957,6 +970,14 @@ public:
     ~GLCanvas3D();
 
     bool is_initialized() const { return m_initialized; }
+#ifdef SLIC3R_OPENAXIS
+    void toggle_openaxis_diagnostics() { if (auto *controller = OpenAxisController::instance()) controller->toggle_diagnostics(); }
+    std::uint64_t openaxis_scene_revision() const { return m_openaxis_scene_revision; }
+    void update_openaxis_projection();
+    ClippingPlane openaxis_clipping_plane() const { return get_raycaster_clipping_plane(); }
+    bool openaxis_bed_visible() const { return is_bed_visible(); }
+    std::optional<Vec3d> openaxis_gcode_hit(const Vec2d& pixel);
+#endif
 
     void set_context(wxGLContext* context) { m_context = context; }
     void set_type(ECanvasType type) { m_canvas_type = type; }
